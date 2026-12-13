@@ -1,0 +1,17 @@
+[Unit]
+Description=Update A-share dividend dashboard after market close
+Wants=network-online.target
+After=network-online.target
+RequiresMountsFor=/data00
+
+[Service]
+Type=oneshot
+WorkingDirectory=/data00/source/ashare-dividends
+EnvironmentFile=-/etc/default/ashare-dividends
+ExecStart=/data00/source/ashare-dividends/linux.sh update
+TimeoutStartSec=45min
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/data00/source/ashare-dividends /data00/ashare-dividends
+PrivateTmp=yes

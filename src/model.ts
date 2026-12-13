@@ -58,6 +58,11 @@ declare global {
   }
 }
 export const data = window.DIVIDENDS
+if (!data) {
+  const message = '行情快照加载失败，请刷新重试或检查 snapshot.js 是否可访问。'
+  document.getElementById('root')!.textContent = message
+  throw new Error(message)
+}
 export const { stocks, asOf, dates, start } = data
 export const pool = new Map(stocks.map((s) => [s.code, s]))
 export const sourceNames = new Map(data.sources.map((item) => [item.id, item.name]))

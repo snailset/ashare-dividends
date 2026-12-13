@@ -1,13 +1,9 @@
-// 在隔离的 Edge 上下文中运行，测试时不会触及用户的自选或浏览器历史。
-const { chromium } = require('playwright')
+const { launchBrowser, openDashboard } = require('./browser.cjs')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
-const { pathToFileURL } = require('node:url')
-const path = require('node:path')
 
 async function smoke() {
-  const file = path.resolve(process.argv[2] || 'dist/index.html')
-  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  const browser = await launchBrowser()
   const errors = []
   try {
     const page = await browser.newPage({ viewport: { width: 1366, height: 800 } })
@@ -17,7 +13,7 @@ async function smoke() {
     const button = (name) => page.getByRole('button', { name, exact: true })
     const close = () => page.keyboard.press('Escape')
     const count = async () => parseInt(await find('.tablehead em').first().textContent())
-    await page.goto(pathToFileURL(file).href)
+    await openDashboard(page)
     const total = await count()
     assert.ok(total > 100)
     for (const [code, name] of [
@@ -118,7 +114,7 @@ async function smoke() {
       assert.equal(overflow, 0, '页面溢出 ' + width)
     }
     assert.deepEqual(errors, [])
-    console.log('Edge 通过，含 12 种屏宽、图表、排序、自选、策略、日历、导出和详情。CSV 数据行数', result)
+    console.log('看板测试通过，含 12 种屏宽、图表、排序、自选、策略、日历、导出和详情。CSV 数据行数', result)
   } finally {
     await browser.close()
   }

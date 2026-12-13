@@ -1,6 +1,7 @@
 """离线核验滚动派息、双源对账、快照发布及当前网页数据。"""
 
 import json
+import os
 import sys
 import importlib
 import unittest
@@ -81,6 +82,8 @@ class PublishTests(unittest.TestCase):
         # 所有写入只落在本次测试的独立目录。
         root = Path(self.enterContext(TemporaryDirectory()))
         self.enterContext(patch.object(update, "ROOT", root))
+        self.audit = root / "audit"
+        self.enterContext(patch.object(update, "AUDIT", self.audit))
         self.dest = root / "site"
         self.dest.mkdir()
         (self.dest / "index.html").touch()
@@ -95,8 +98,10 @@ class PublishTests(unittest.TestCase):
     def test_newer_deployed_snapshot_aborts_before_either_write(self):
         newer = b'window.DIVIDENDS={"asOf":"2023-03-01"};\n'
         self.deployed.write_bytes(newer)
-        with self.assertRaises(ValueError):
-            update.publish(self.new, self.dest)
+        with patch.object(update, "save_archives") as save, self.assertRaises(ValueError):
+            update.publish(self.new, self.dest, verified=[{"code": "000001"}])
+        save.assert_not_called()
+        self.assertFalse(self.audit.exists())
         self.assertEqual(self.public.read_bytes(), self.old)
         self.assertEqual(self.deployed.read_bytes(), newer)
 
@@ -132,6 +137,37 @@ class PublishTests(unittest.TestCase):
             update.publish(self.new, self.dest)
         self.assertEqual(self.public.read_bytes(), self.old)
         self.assertEqual(self.deployed.read_bytes(), self.old)
+
+    def test_failed_deployment_restores_archives_and_removes_new_audit(self):
+        coverage = self.public.parent.parent / "data" / "coverage.csv"
+        coverage.parent.mkdir()
+        coverage.write_bytes(b"old")
+        original = update.os.replace
+
+        def fail_deployment(src, target):
+            if target == self.deployed:
+                self.assertEqual(coverage.read_bytes(), b"new")
+                raise PermissionError
+            original(src, target)
+
+        with (
+            patch.object(update.os, "replace", side_effect=fail_deployment),
+            patch.object(update, "save_archives", side_effect=lambda data, write: write(coverage, b"new")),
+            self.assertRaises(PermissionError),
+        ):
+            update.publish(self.new, self.dest, verified=[{"code": "000001"}])
+        self.assertEqual(coverage.read_bytes(), b"old")
+        self.assertEqual(list(self.audit.iterdir()), [])
+        self.assertEqual(self.public.read_bytes(), self.old)
+        self.assertEqual(self.deployed.read_bytes(), self.old)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX 文件权限")
+    def test_snapshot_readable_by_separate_web_server_user(self):
+        self.deployed.chmod(0o600)
+        self.public.unlink()
+        update.publish(self.new, self.dest)
+        for path in (self.public, self.deployed):
+            self.assertEqual(path.stat().st_mode & 0o777, 0o644)
 
     def test_success_writes_identical_utf8_copies(self):
         update.publish(self.new, self.dest)

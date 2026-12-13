@@ -543,8 +543,8 @@ export function Help() {
       </div>
       <p>以上链接下载官网最新成分表，可能与快照日期不同。</p>
       <p>
-        收盘日为 {asOf}。本地快照生成于 {data.generated.slice(0, 16).replace('T', ' ')}
-        （北京时间）。运行更新脚本后刷新页面即可。
+        收盘日为 {asOf}。快照生成于 {data.generated.slice(0, 16).replace('T', ' ')}
+        （北京时间）。数据更新后刷新页面即可查看新快照。
       </p>
       <h3>股息率怎么算</h3>
       <p>

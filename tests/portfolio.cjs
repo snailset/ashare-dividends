@@ -1,14 +1,12 @@
-const { chromium } = require('playwright')
+const { launchBrowser, openDashboard } = require('./browser.cjs')
 const assert = require('node:assert/strict')
-const path = require('node:path')
 const fs = require('node:fs')
-const { pathToFileURL } = require('node:url')
 
 async function run() {
-  const b = await chromium.launch({ channel: 'msedge', headless: true })
-  const p = await b.newPage({ viewport: { width: 1366, height: 850 } })
+  const b = await launchBrowser()
   const errors = []
   try {
+    const p = await b.newPage({ viewport: { width: 1366, height: 850 } })
     p.on('pageerror', (e) => errors.push(String(e)))
     p.setDefaultTimeout(6000)
     const get = (s) => p.locator(s)
@@ -21,8 +19,7 @@ async function run() {
       await fields.nth(2).fill(String(n))
       await button('保存持仓').click()
     }
-    const file = path.resolve(process.argv[2] || 'dist/index.html')
-    await p.goto(pathToFileURL(file).href)
+    await openDashboard(p)
     await get('.search input').fill('000001')
     await get('.company').first().click()
     await get('dialog input[type=date]').fill('1992-08-03')

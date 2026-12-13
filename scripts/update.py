@@ -2,6 +2,7 @@
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
 from datetime import date, datetime
 from decimal import Decimal
 import json
@@ -144,44 +145,61 @@ def snapshot(refresh=False):
 
 
 def replace_bytes(path, body):
-    # 在目标卷内提交候选文件，确保浏览器不会读到写了一半的 JSON。
+    # 在目标文件所在目录写完并关闭，再原子替换。TMPDIR 与站点可能挂在不同卷上。
     path.parent.mkdir(parents=True, exist_ok=True)
-    with NamedTemporaryFile(dir=path.parent, delete=False) as f:
-        candidate = Path(f.name)
+    candidate = NamedTemporaryFile(dir=path.parent, prefix=".", delete=False)
     try:
-        candidate.write_bytes(body)
-        os.replace(candidate, path)
+        with candidate:
+            candidate.write(body)
+        if os.name == "posix":
+            # NamedTemporaryFile 默认为 0600，独立的 Web 服务用户无法读取。
+            os.chmod(candidate.name, 0o644)
+        os.replace(candidate.name, path)
     finally:
-        candidate.unlink(missing_ok=True)
+        Path(candidate.name).unlink(missing_ok=True)
 
 
-def publish(data, dest):
+def check_deploy(dest):
     if dest and not (dest / "index.html").is_file():
         raise ValueError(f"{dest} 尚未部署网页，请先运行构建部署脚本")
+
+
+def publish(data, dest, verified=None):
+    """先校验新旧快照，再写档案和网页。发生异常时逆序恢复已经写入的文件。"""
+    check_deploy(dest)
     targets = [ROOT / "public" / "snapshot.js"]
     if dest:
         targets.append(dest / "snapshot.js")
     payload = (
         PREFIX + json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + ";\n"
-    )
+    ).encode("utf8")
     before = {out: out.read_bytes() if out.exists() else None for out in targets}
     for out, raw in before.items():
         if raw is not None:
             old = json.loads(raw.decode("utf8").removeprefix(PREFIX).strip().removesuffix(";"))
             if old["asOf"] > data["asOf"]:
                 raise ValueError(f"{out} 的快照更新，取消覆盖")
-    committed = []
-    try:
-        for out in targets:
-            replace_bytes(out, payload.encode("utf8"))
-            committed.append(out)
-    except Exception:
-        for out in reversed(committed):
-            if before[out] is None:
-                out.unlink(missing_ok=True)
+
+    with ExitStack() as rollback:
+        def write(path, body):
+            if path not in before:
+                before[path] = path.read_bytes() if path.exists() else None
+            replace_bytes(path, body)
+            if before[path] is None:
+                rollback.callback(path.unlink, missing_ok=True)
             else:
-                replace_bytes(out, before[out])
-        raise
+                rollback.callback(replace_bytes, path, before[path])
+
+        if verified is not None:
+            write(
+                AUDIT / (data["asOf"] + ".json"),
+                json.dumps(verified, ensure_ascii=False, indent=2).encode("utf-8"),
+            )
+            save_archives(data, write)
+        for out in targets:
+            write(out, payload)
+        rollback.pop_all()
+
     for out in targets:
         print(f"已更新 {out}")
 
@@ -193,16 +211,12 @@ if __name__ == "__main__":
         "--refresh-history", action="store_true", help="强制检查全部股票的上市以来日线和旧分红"
     )
     args = parser.parse_args()
+    check_deploy(args.deploy)
     data = snapshot(args.refresh_history)
     print("核对巨潮资讯实施公告，未通过时不发布", flush=True)
     verified = audit(data)
     data["verifiedPDFs"] = len({row["announcement"] for row in verified})
     data["verifiedEvents"] = len(verified)
-    replace_bytes(
-        AUDIT / (data["asOf"] + ".json"),
-        json.dumps(verified, ensure_ascii=False, indent=2).encode("utf-8"),
-    )
-    save_archives(data, replace_bytes)
-    publish(data, args.deploy)
+    publish(data, args.deploy, verified)
     count = sum(s["times"] for s in data["stocks"])
     print(f"收盘日 {data['asOf']}，{len(data['stocks'])} 只股票，近 12 个月共 {count} 笔现金分红")

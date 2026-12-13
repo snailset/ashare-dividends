@@ -1,6 +1,6 @@
 # 给 AI 的新增股票指南
 
-以下步骤适用于本机的红利罗盘。工作仓库为 `D:\code\ashare-dividends`，正式网站为 `E:\A股高股息`。所有改动在仓库进行。用户的持仓、策略与自选存在浏览器，更新过程中无需读取或改动。
+在 Linux 仓库 `/data00/source/ashare-dividends` 中完成接入和核验。站点目录为 `/data00/ashare-dividends/current`。持仓、策略与自选存在浏览器里，更新过程无需读取或改动。
 
 ## 1. 确认要加入的证券
 
@@ -37,7 +37,7 @@
 
 ## 4. 首次补数和异常处理
 
-- 新代码无本地档案时脚本自动拉取全部日线、上市资料和早期分红，并做分红对账。普通更新会刷新最近 280 根日线和 2021 年起的分红。已修改历史补录、前身代码或旧档需要重建时，加 `-RefreshHistory` 对整个池重拉。
+- 新代码无本地档案时脚本自动拉取全部日线、上市资料和早期分红，并做分红对账。普通更新会刷新最近 280 根日线和 2021 年起的分红。已修改历史补录、前身代码或旧档需要重建时，加 `--refresh-history` 对整个池重拉。
 - 新股历史价格的逐日交叉核查需要另外执行。用新浪日线和搜狐历史行情按交易日期连接，差异再查腾讯原始日线或东财估值表的 CLOSE_PRICE。留好来源、日期和原值。首次核验用例和链接见 `audit/price-history/README.md`，刷新脚本不会自动重做整套多源比价。只有证据充分时才修改 `scripts/price_history_fixes.json` 的 corrections 或 additions。未解决的差异写入 `audit/price-history/unresolved.csv`，保留现有列名、六位代码加交易所后缀、交易日期和处理说明，重建快照后会显示提示。
 - 有前身代码时，在 `history_store.PREVIOUS_CODES` 写明旧代码最后一个交易日，并检查 `legacy_check._sina` 与历史分红来源是否覆盖前身，防止漏算或重复。重组前后若股东换股或面值有特殊变更，核实股数关系后另做适配。不要把两家不同证券的曲线直接拼接。
 - 有分红差异时，搜索“简称 + 年份 + 权益分派实施公告”或“特别股息”，打开交易所或巨潮公告复核。逐股检查税前金额、送转、是否同日合并、是否普通流通股适用，再更新对应来源的例外表，保留 PDF 编号和条件。切勿仅为通过对账把两个来源改成同一个未经核对的值。
@@ -45,21 +45,24 @@
 
 ## 5. 生成、测试、发布
 
-在北京时间收盘后联网执行。先更新源码目录，再测试并部署。每步检查退出状态。失败时保留旧网页，查 `logs/update-YYYY-MM.log`。
+在北京时间收盘后联网执行。先只更新仓库并核查差异，再发布。执行失败时检查控制台输出和 `logs/update-YYYY-MM.log`，保留已验证的数据。
 
-```powershell
-Set-Location 'D:\code\ashare-dividends'
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Update.ps1 -SourceOnly
-if ($LASTEXITCODE -ne 0) { throw '数据更新失败' }
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Update.ps1 -TestOnly
-if ($LASTEXITCODE -ne 0) { throw '数据测试失败' }
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Build.ps1
-if ($LASTEXITCODE -ne 0) { throw '部署失败' }
+```bash
+cd /data00/source/ashare-dividends
+./linux.sh update --source-only && ./linux.sh test
+git status --short
 ```
 
-日常仅更新数据时，可直接运行 `Update.ps1` 同时写入仓库和 E 盘。上面的分步方式便于发布前检查。运行环境使用本机 Codex 自带 Python、Node 或 README 列出的兼容版本。
+确认新增股票的档案、分红与公告依据后再执行下列命令。`deploy` 会重新运行测试并构建网页，校验失败不会切换站点。
+
+```bash
+./linux.sh deploy && ./linux.sh browser http://127.0.0.1:8888/
+cmp public/snapshot.js /data00/ashare-dividends/current/snapshot.js
+```
+
+日常仅刷新已有数据时，直接运行 `./linux.sh update` 即可同步仓库与在用站点。环境准备见 [Linux 部署指南](deploy/README.md)。
 
 - 逐股档案在 `data/history/六位代码.json.gz`。解压后 `closes` 的日期升序与 `yieldHistory` 一一对应，`events` 保存分红明细，`cashSteps` 在滚动分子改变时记录日期和税前每股金额。核实 `data/coverage.csv` 的首日、末日、分红笔数和当前股息率。
 - 网页由 `public/snapshot.js` 提供 `window.DIVIDENDS`。每只股票的 `prices` 和 `yieldHistory` 对齐全局 `dates`，缺行情用 null。前端的股票池、标签、走势、日历、持仓搜索和估算共用这份数据。普通新增股票无需改 React 页面或手工编辑快照。
-- 在 E 盘网页刷新，按股票代码搜索，核对唯一结果、行业和来源标签。打开详情，切换“全部”，用日期框查上市首日、除息日前后、上年同日边界和快照日，检查导出 CSV。用隔离浏览器测试添加持仓、估算依据、备份和恢复。保留用户现有持仓不动。
-- 确认 D、E 两份快照哈希一致。检查 Git 变更，只提交名单、数据、公告依据、必要适配、测试与说明。持仓备份包含个人投资明细，不能纳入仓库。
+- 刷新已部署的网页，按股票代码搜索，核对唯一结果、行业和来源标签。打开详情，切换“全部”，用日期框查上市首日、除息日前后、上年同日边界和快照日，检查导出 CSV。用隔离浏览器测试添加持仓、估算依据、备份和恢复。保留用户现有持仓不动。
+- 确认仓库与在用站点的两份快照逐字节一致。检查 Git 变更，只提交名单、数据、公告依据、必要适配、测试与说明。持仓备份包含个人投资明细，不能纳入仓库。

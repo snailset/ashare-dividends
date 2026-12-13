@@ -613,4 +613,4 @@ function App() {
     </>
   )
 }
-if (window.DIVIDENDS) createRoot(document.getElementById('root')!).render(<App />)
+createRoot(document.getElementById('root')!).render(<App />)

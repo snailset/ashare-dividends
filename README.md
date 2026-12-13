@@ -1,25 +1,30 @@
 # 红利罗盘
 
-本地浅色 A 股股息看板。双击 `E:\A股高股息\index.html` 打开，双击同目录的 `更新数据.cmd` 联网更新，成功后按 F5。浏览、筛选、记录持仓、保存自选和导出均可离线完成。查看原始公告需要联网。
+A 股股息看板。用浏览器查看逐股历史、筛选股票、管理持仓和导出数据。Linux 上的 Python 脚本计算并核验股息率，Nginx 提供静态网页和快照。持仓、自选和策略不会上传到服务器，也不会在设备间同步。
 
-| 位置 | 用途 |
+- **访问网页**　从同一内网打开 `http://<服务器地址>:8888/`。如使用虚拟机端口映射，填宿主机地址和映射后的端口。在虚拟机内用 `http://127.0.0.1:8888/`。
+- **首次部署**　按 [Linux 部署指南](deploy/README.md) 安装依赖、发布快照并启动 Nginx。已有快照可直接部署，首次使用无需联网拉取行情。
+- **日常更新**　在仓库运行 `./linux.sh update`。成功后刷新网页，检查收盘日。自动更新可按需开启。
+- **离线打开**　运行 `./linux.sh build` 后把整个 `dist/` 复制到电脑，打开其中的 `index.html`。查看原始公告需要联网。
+
+| 默认位置 | 用途 |
 | --- | --- |
-| `E:\A股高股息` | 部署好的网页、数据快照与双击更新入口 |
-| `D:\code\ashare-dividends` | 本地 Git 仓库、源码、脚本与说明 |
-| `public\snapshot.js` | 仓库内的快照，和 E 盘网页使用同一份数据 |
-| `data\history\六位代码.json.gz` | 逐股本地档案，含每个有效交易日的收盘价、股息率、滚动现金和历次分配 |
-| `data\coverage.csv` | 查看每只股票的上市日、起止日、行情笔数与分红覆盖范围 |
-| `audit\price-history` | 首次补全旧行情的校验、修正、补录与未确认清单 |
-| `AI-ADD-STOCK.md` | 今后让 AI 新增股票的操作手册 |
-| `audit\YYYY-MM-DD.json` | 按收盘日存放每笔分红的公告链接、页码、核验依据和 PDF 的 SHA-256 |
-| `logs\update-YYYY-MM.log` | 联网更新与测试的月度日志，不纳入 Git |
+| `/data00/source/ashare-dividends` | Linux 工作仓库，以下相对路径均从这里开始 |
+| `/data00/ashare-dividends/current` | Nginx 当前使用的网页和数据快照 |
+| `public/snapshot.js` | 仓库内通过核验的快照，部署和更新的来源 |
+| `data/history/六位代码.json.gz` | 逐股档案，含有效交易日的收盘价、股息率、滚动现金和历次分配 |
+| `data/coverage.csv` | 上市日、起止日、行情笔数与分红覆盖范围 |
+| `audit/price-history/` | 历史行情的校验、修正、补录与未确认清单 |
+| [AI 新增股票指南](AI-ADD-STOCK.md) | 固定跟踪、补全历史、核验和发布 |
+| `audit/YYYY-MM-DD.json` | 每笔分红的公告链接、页码、核验依据和 PDF 的 SHA-256 |
+| `logs/update-YYYY-MM.log` | Linux 更新和公告复核日志，不纳入 Git |
 
 ## 看板用法
 
 1. **看股息率。** 股票池合并 7 个红利指数、沪深 300 中满足股息率条件的补充样本和行业代表股。首版扩池后共 284 只。点首页“行业代表股”查看 50 只常见标的，或直接点中国移动、长江电力、美的集团等打开详情。“全部来源”下拉框可以单看任一红利指数、沪深 300 中股息率达到 3% 的样本，或同时进入至少两个红利指数的股票。
 2. **复核一只股票。** 点股票名称，查看股息率算式、历史每股派息和分红明细。勾选“仅计入 TTM”能逐笔对账，点“公告”看实施公告。目标股息率对应股价只是假定派息不变的算术结果。
 3. **筛选与保存。** 点击环形图、行业条形图或列表的下拉框快速筛选。在“策略筛选”里可组合股票来源、股息率区间、分红记录、企业性质、行业、PE、PB 等条件。勾选“保存到策略库”并命名，以后在“策略库”应用、修改或删除。示例策略只用于演示条件组合。
-4. **关注变化。** 点击星标建立“我的自选”。自选代码和策略存在当前浏览器的本地存储中，请尽量固定同一浏览器、同一文件路径。清理站点数据、无痕模式或更换浏览器可能导致记录丢失。调出样本的自选股显示提醒，暂停行情追踪。
+4. **关注变化。** 点击星标建立“我的自选”。自选代码和策略存在当前浏览器的本地存储中，请固定使用同一浏览器和访问地址，离线版固定文件路径。清理站点数据、无痕模式或更换浏览器可能导致记录丢失。调出样本的自选股显示提醒，暂停行情追踪。
 5. **查日历与导出。** “分红日历”区分已公告待除息和历史除息，仅覆盖已获取的实施方案。列表的“导出 CSV”导出当前筛选的全部页，附计入日期、每股金额和未来 30 天移出提示。时钟图标表示近期有派息将移出滚动区间，策略中可以排除这类股票。
 
 ## 查看上市以来的股价和股息率
@@ -62,41 +67,35 @@
 
 ## 更新与定时运行
 
-更新数据无需重新构建页面。常用命令可以在 Windows PowerShell 或 PowerShell 7 中运行。`RemoteSigned` 仅用于当前脚本进程，全局执行策略保持不变。
+在仓库目录运行。建议在北京时间收盘且各数据源完成更新后执行。周一至周五 09:15 起至 15:15 前拒绝使用盘中报价。休市日可能仍返回上一交易日，以页面标注的收盘日为准。
 
-```powershell
-Set-Location 'D:\code\ashare-dividends'
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Update.ps1
+```bash
+./linux.sh update                    # 更新仓库与线上快照
+./linux.sh update --source-only      # 仅更新仓库数据，便于先核对
+./linux.sh update --refresh-history  # 重拉全池上市以来的日线和旧分红
+./linux.sh recheck-pdf               # 强制重新下载并核对当前快照的公告
 ```
 
-- 建议在交易日收盘后、当日数据源均已更新时运行。北京时间周一至周五 09:15 至 15:15 前会拒绝更新，避免把盘中价格当成收盘价。休市日可能仍返回上一交易日。页面右上角的收盘日期才是计算基准。
-- 更新会检查样本数量、行情日期、价格一致性、分红双源对账和本期公告。已核验且各项字段未变的公告直接复用核验记录。出现缺失、冲突、网络异常或新 PDF 版式无法识别时停止发布，保留上一份网页。先查看月度日志，稍后重试。持续报错时按日志中的股票代码、日期和链接查公告。
-- `-SourceOnly` 只在仓库更新快照与归档。`-RefreshHistory` 强制重拉上市以来日线和旧分红。平时复用逐股旧档，刷新最近 280 根日线和 2021 年起的分配记录。新代码无档案时自动补齐，行情断档超出近端窗口则重新获取全期日线。`-RecheckPdf` 对当前快照的本期分红重新下载全部 PDF 核验。`-TestOnly` 运行离线单元测试。`-PythonPath` 可指定 Python 3.11 或更新版本。
-- 初次交付未注册计划任务。需要时，下面的命令会在 Windows 任务计划程序中登记周一至周五 18:30 更新。使用当前用户权限，需要当时电脑处于开机、登录和联网状态。脚本不保管密码，任务不唤醒睡眠中的电脑。
+日常更新复用逐股旧档，刷新最近 280 根日线和 2021 年起的分配记录。新股票或近端窗口无法覆盖断档时会补拉完整日线。核验通过且相关字段未变的公告会复用已有记录。
 
-```powershell
-Set-Location 'D:\code\ashare-dividends'
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Schedule.ps1 -Action Enable -At 18:30
-```
+更新会核对样本数量、交易日、收盘价、分红双源数据和本期公告。缺失、冲突、网络异常或无法识别的新 PDF 版式会中止发布。先看月度日志，再按股票代码、日期和链接检查原始公告。确认数据源恢复后重试。构建与更新共用文件锁，请等前一任务完成。
 
-查看状态或取消时，分别运行下列对应的一行。改时间时用新的 `-At` 值再次启用。
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Schedule.ps1 -Action Status
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Schedule.ps1 -Action Disable
-```
+定时任务默认关闭。可[启用 systemd 定时器](deploy/README.md#收盘后定时更新)，每周一至周五北京时间 18:30 更新。定时和手动更新都不会自动提交 Git。
 
 ## 开发与复现
 
-前端采用 React、TypeScript、Vite 和 Lucide 图标。Vite 构建成普通脚本与 CSS，支持 `file://`，没有远程字体或 CDN 运行依赖。调研了 [AKShare](https://github.com/akfamily/akshare) 和 [cnbankinvest](https://github.com/jintok/cnbankinvest) 等开源项目。为保留公告级追溯，采集端用 Python 直接解析公开接口，依赖 `xlrd` 和 `pypdf`。
+前端使用 React、TypeScript、Vite 和 Lucide。生产构建输出普通脚本和 CSS，不依赖 CDN。Python 采集端使用 `xlrd` 和 `pypdf` 直接核验成分表和公告。开发前需准备 Python 3.11+、Node.js 22.12+ 或 24、npm 和 Bash。完整安装步骤见 [部署指南](deploy/README.md)。
 
-```powershell
-Set-Location 'D:\code\ashare-dividends'
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Update.ps1 -TestOnly
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Build.ps1
+```bash
+./linux.sh setup       # 根据 requirements.txt 和 package-lock.json 安装依赖
+./linux.sh test        # 离线复算历史、对账、发布与回滚测试
+./linux.sh build       # TypeScript 检查和生产构建
+./linux.sh browser     # 用独立浏览器测试 dist/index.html，模拟断网
+./linux.sh browser http://127.0.0.1:8888/  # 测试在线版本
 ```
 
-- PowerShell 脚本优先使用本机 Codex 自带的 Python 和 Node，缺失时使用系统环境。Python 包按 `requirements.txt` 安装到仓库 `.packages`。前端推荐 Node.js 22.12+ 或 24，初次构建按锁文件安装依赖。`Build.ps1 -Install` 可重装依赖。已有合适的 Node 和 npm 时也可用 `npm ci`、`npm run dev`、`npm run build`。本机原有的 Node 12 不适用。
-- `Build.ps1` 把 `dist` 中的页面和当前仓库快照部署到 E 盘。只在改动前端或首次部署时需要。网页更新入口指向此仓库，移动仓库后要重建入口，并检查计划任务路径。
-- `tests/site.cjs` 需要 Playwright 和本机 Edge，可用 `node tests/site.cjs "E:\A股高股息\index.html"` 进行隔离浏览器测试。替换脚本文件名为 `tests/portfolio.cjs` 可测试逐日导出、加仓、编辑、持久化、日历与备份恢复。安装 Playwright 非日常使用所需。源码采集脚本位于 `scripts`，界面位于 `src`。
-- 对账过程、例外处理和首次快照的复算示例见 [数据核验记录](DATA.md)。公开网站接口、文件格式和分类可能变化，程序无法消除所有源数据误差。此仓库仅用于本地研究，更新不会自动提交 Git。
+使用系统 Node 时可直接运行 `npm run dev`。使用仓库内 Node 时，先运行 `export PATH="$PWD/.tools/node/bin:$PATH"`。Vite 开发服务仅监听本机，线上由 Nginx 提供静态资源。
+
+源码采集脚本位于 `scripts/`，界面位于 `src/`。对账过程、例外处理和复算示例见 [数据核验记录](DATA.md)。公开接口和文件格式可能变化，请结合原始资料核实。
+
+Windows 仍可用 PowerShell 运行 `./Build.ps1`、`./Update.ps1` 和 `./Schedule.ps1`。Linux 部署无需 PowerShell。
