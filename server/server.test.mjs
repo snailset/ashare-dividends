@@ -39,7 +39,13 @@ const account = { username: '跨设备测试', password: 'test-only-example' }
 const changed = {
   user: account.username, revision: 0, watches: { '600900': '长江电力' },
   lots: [{ code: '600941', name: '中国移动', price: 90, shares: 100 }],
-  plans: [{ name: '示例策略', filter: { min: '3' } }],
+  plans: [{
+    name: '示例策略',
+    filter: {
+      group: '', min: '3', high: '', industry: '', owner: '', maxPe: '', maxPb: '',
+      years: '', minTimes: '', positive: false, excludeExpiry: false,
+    },
+  }],
 }
 
 test('匿名访问不泄露数据，静态文件仅允许公开产物', async t => {
@@ -48,7 +54,6 @@ test('匿名访问不泄露数据，静态文件仅允许公开产物', async t 
   assert.deepEqual(await (await request('session')).json(), { user: null })
   assert.equal((await request('state')).status, 401)
   assert.equal((await request('state', changed)).status, 401)
-  assert.equal((await request('migrate', changed)).status, 401)
   const page = await get('/')
   assert.equal(await page.text(), 'test page')
   const cached = await fetch(page.url, { headers: { 'If-None-Match': page.headers.get('etag') } })
@@ -75,7 +80,7 @@ test('注册、持久化登录、跨设备冲突、切换账号与主动注销',
   assert.equal((await response.json()).revision, 0)
   assert.equal((await request('register', account)).status, 409)
   const saved = await (await request('state', changed, cookie)).json()
-  assert.equal(saved.revision, 1)
+  assert.deepEqual(saved, { ...changed, revision: 1 })
   await restart()
   const session = await request('session', null, cookie)
   assert.equal(session.headers.get('cache-control'), 'no-store')
@@ -85,7 +90,7 @@ test('注册、持久化登录、跨设备冲突、切换账号与主动注销',
   assert.deepEqual(await other.json(), saved)
   const otherCookie = other.headers.get('set-cookie').split(';')[0]
   assert.equal((await request('state', changed, otherCookie)).status, 409)
-  assert.equal((await request('migrate', { ...saved, user: '另一个账户' }, cookie)).status, 409)
+  assert.equal((await request('state', { ...saved, user: '另一个账户' }, cookie)).status, 409)
   assert.deepEqual(await (await request('state', null, cookie)).json(), saved)
   assert.equal((await request('logout', {}, cookie)).status, 200)
   assert.equal((await request('state', null, cookie)).status, 401)

@@ -1,27 +1,8 @@
 // 该用例只在明确标记为隔离环境的临时服务上运行，所有账户均为当次随机创建。
 const assert = require('node:assert/strict')
-const { launchBrowser, openDashboard, credentials, isolated, waitForSync } = require('./browser.cjs')
+const { launchBrowser, openDashboard, credentials, isolated, waitForSync, saveAndWait } = require('./browser.cjs')
 
-const lot = { code: '600941', name: '中国移动', price: 86.5, shares: 100 }
-const legacy = {
-  'dividend-portfolio-v1': [lot, lot],
-  'dividend-watch-v1': { '000001': '平安银行' },
-  'dividend-plans-v1': [{
-    name: '浏览器旧策略',
-    filter: {
-      group: '', min: '3.5', high: '', industry: '', owner: '国企', maxPe: '', maxPb: '',
-      years: '3', minTimes: '', positive: true, excludeExpiry: false,
-    },
-  }],
-}
 const button = (page, name) => page.getByRole('button', { name, exact: true })
-
-async function seed(page) {
-  await page.evaluate((entries) => {
-    for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, JSON.stringify(value))
-  }, legacy)
-  await page.reload()
-}
 
 async function account(page, user, register = false) {
   await button(page, '登录').click()
@@ -38,23 +19,22 @@ async function read(page) {
   return result.json()
 }
 
-async function migrate(page, first) {
-  const prompt = page.locator('section[aria-label="浏览器数据迁移"]')
-  await button(prompt, '查看并迁移').click()
-  const [response] = await Promise.all([
-    page.waitForResponse((r) => r.url().endsWith('/api/migrate') && r.request().method() === 'POST'),
-    button(page, '确认迁移').click(),
-  ])
-  assert.equal(response.status(), 200)
-  assert.equal((await response.json()).imported, first)
-  await page.getByRole('status').filter({ hasText: first ? '迁移完成' : '这份数据已迁移过' }).waitFor()
-  await page.keyboard.press('Escape')
-  await waitForSync(page)
-  await prompt.waitFor({ state: 'hidden' })
-  const original = await page.evaluate((keys) => Object.fromEntries(
-    keys.map((key) => [key, JSON.parse(localStorage.getItem(key))]),
-  ), Object.keys(legacy))
-  assert.deepEqual(original, legacy, '原浏览器数据必须保留')
+async function savePersonalData(page) {
+  await page.locator('.search input').fill('000001')
+  await saveAndWait(page, () => button(page, '加入自选平安银行').click())
+  await button(page, '清除搜索').click()
+  await button(page, '策略筛选').click()
+  await page.locator('.numeric input').first().fill('3.5')
+  await page.locator('.save input[type=checkbox]').check()
+  await page.locator('.save input[type=text]').fill('跨设备策略')
+  await saveAndWait(page, () => page.locator('form button.primary').click())
+
+  await button(page, '攒股吃息').click()
+  await button(page, '添加持仓').click()
+  await page.getByLabel('股票名称或代码').fill('600941')
+  await page.getByLabel('买入价（元/股）').fill('86.5')
+  await page.getByLabel('持股数量（股）').fill('200')
+  await saveAndWait(page, () => button(page, '保存持仓').click())
 }
 
 async function run() {
@@ -71,33 +51,38 @@ async function run() {
   try {
     const user = credentials()
     const first = await newDevice()
-    await seed(first)
     await account(first, user, true)
-    const empty = await read(first)
-    assert.deepEqual([empty.lots, empty.watches, empty.plans], [[], {}, []], '确认前不上传')
-    await migrate(first, true)
+    await savePersonalData(first)
     const saved = await read(first)
-    assert.deepEqual([saved.lots, saved.watches, saved.plans], Object.values(legacy))
-    await first.reload()
-    await waitForSync(first)
-    assert.equal(await first.locator('section[aria-label="浏览器数据迁移"]').count(), 0)
+    assert.deepEqual(saved.watches, { '000001': '平安银行' })
+    assert.deepEqual(saved.lots, [{ code: '600941', name: '中国移动', price: 86.5, shares: 200 }])
+    assert.equal(saved.plans[0].filter.min, '3.5')
 
-    // 另一个浏览器上下文没有旧键或登录 Cookie，三类数据必须来自服务端。
+    // 独立浏览器上下文使用同一账户登录，三类数据都应能从服务端读回。
     const second = await newDevice()
     await account(second, user)
     assert.deepEqual(await read(second), saved)
     await button(second, '攒股吃息').click()
     assert.equal(await second.locator('.holdings tbody td').nth(1).innerText(), '200')
-    await button(second, '管理 2 笔').waitFor()
     await second.locator('nav button').filter({ hasText: '我的自选' }).click()
     assert.match(await second.locator('.company').first().innerText(), /平安银行/)
     await button(second, '策略库').click()
-    await second.locator('.plan h3').filter({ hasText: '浏览器旧策略' }).waitFor()
+    await second.locator('.plan h3').filter({ hasText: '跨设备策略' }).waitFor()
     await second.keyboard.press('Escape')
 
-    await seed(second)
-    await migrate(second, false)
-    assert.deepEqual(await read(second), saved, '重复确认不应二次计入')
+    // 第二个页面仍持有旧版本，不能用它覆盖第一个页面刚保存的记录。
+    await button(first, '股息看板').click()
+    await first.locator('.search input').fill('600941')
+    await saveAndWait(first, () => button(first, '加入自选中国移动').click())
+    const latest = await read(first)
+    const [conflict] = await Promise.all([
+      second.waitForResponse((r) => r.url().endsWith('/api/state') && r.request().method() === 'PUT'),
+      button(second, '移除自选平安银行').click(),
+    ])
+    assert.equal(conflict.status(), 409)
+    assert.match(await second.getByRole('alert').innerText(), /未覆盖已有数据/)
+    await button(second, '重新载入').waitFor()
+    assert.deepEqual(await read(second), latest)
 
     await button(first, '我的账户').click()
     await button(first, '退出登录').click()
@@ -107,39 +92,20 @@ async function run() {
     const other = await read(first)
     assert.deepEqual([other.lots, other.watches, other.plans], [[], {}, []], '切换账户不应泄露记录')
 
-    // 在没有旧浏览器键的设备上导出，再通过另一个账号验证 JSON 迁移只在确认后发生。
-    await button(second, '我的账户').click()
-    const [download] = await Promise.all([
-      second.waitForEvent('download'),
-      button(second, '导出个人数据').click(),
-    ])
-    const contents = await require('node:fs/promises').readFile(await download.path())
-    const exported = JSON.parse(contents.toString('utf8'))
-    assert.deepEqual(Object.keys(exported).sort(), ['lots', 'plans', 'version', 'watches'])
-    assert.deepEqual([exported.lots, exported.watches, exported.plans], Object.values(legacy))
-    await second.keyboard.press('Escape')
-    await button(first, '我的账户').click()
-    await first.locator('.account-actions input[type=file]').setInputFiles({
-      name: 'browser-data.json', mimeType: 'application/json', buffer: contents,
-    })
-    await first.getByText('迁移 JSON 文件', { exact: true }).waitFor()
-    assert.deepEqual(await read(first), other, '导入预览不能直接修改服务器数据')
-    await button(first, '确认迁移').click()
-    await first.getByRole('status').filter({ hasText: '迁移完成' }).waitFor()
-    const imported = await read(first)
-    assert.deepEqual([imported.lots, imported.watches, imported.plans], Object.values(legacy))
-    assert.deepEqual(await read(second), saved, '另一个账号导入不影响原账号')
-    await first.keyboard.press('Escape')
-    console.log('三类数据 JSON 导出、导入预览和确认迁移通过。')
-
-    // 只在该测试页模拟写入失败，确认界面有明确错误且服务端旧记录未受影响。
-    await second.route('**/api/state', (route) => route.request().method() === 'PUT'
+    await first.route('**/api/state', (route) => route.request().method() === 'PUT'
       ? route.fulfill({ status: 503, json: { error: '测试写入失败' } }) : route.fallback())
-    await second.locator('.favorite').first().click()
-    await second.getByRole('alert').first().waitFor()
-    assert.deepEqual(await read(second), saved)
+    await first.locator('.favorite').first().click()
+    assert.match(await first.getByRole('alert').innerText(), /测试写入失败/)
+    const [draft] = await Promise.all([
+      first.waitForEvent('download'),
+      button(first, '下载修改副本').click(),
+    ])
+    const copy = JSON.parse(await require('node:fs/promises').readFile(await draft.path(), 'utf8'))
+    assert.equal(Object.keys(copy.watches).length, 1)
+    await button(first, '返回').click()
+    assert.deepEqual(await read(first), other)
     assert.deepEqual(errors, [])
-    console.log('已验证迁移确认、原记录保留、同批多笔、重复迁移、跨浏览器读取、退出、账户隔离和写入失败。')
+    console.log('已验证持仓、自选和策略保存、跨浏览器读取、并发冲突、退出、账户隔离和写入失败。')
   } finally {
     await browser.close()
   }

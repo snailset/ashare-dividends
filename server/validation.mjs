@@ -1,4 +1,3 @@
-// 输入与浏览器现有的 Lot、Plan 和 Filter 类型一致。历史上缺失的筛选项按“不限”处理。
 export class StoreError extends Error {
   constructor(status, message) {
     super(message)
@@ -32,15 +31,14 @@ function lot(row) {
   return { code: symbol, name, price, shares }
 }
 
-const defaultFilter = {
-  group: '', min: '', high: '', industry: '', owner: '', maxPe: '', maxPb: '',
-  years: '', minTimes: '', positive: false, excludeExpiry: false,
-}
+const filterKeys = [
+  'group', 'min', 'high', 'industry', 'owner', 'maxPe', 'maxPb',
+  'years', 'minTimes', 'positive', 'excludeExpiry',
+]
 
-function filter(input) {
-  check(record(input) && Object.keys(input).every(k => Object.hasOwn(defaultFilter, k)),
+function filter(f) {
+  check(record(f) && Object.keys(f).length === filterKeys.length && filterKeys.every(k => Object.hasOwn(f, k)),
     '策略筛选字段无效。')
-  const f = { ...defaultFilter, ...input }
   check(typeof f.positive === 'boolean' && typeof f.excludeExpiry === 'boolean', '策略开关值无效。')
   check([f.group, f.industry, f.owner].every(v => text(v, 128)), '策略来源或分类无效。')
   for (const key of ['min', 'high', 'maxPe', 'maxPb', 'years', 'minTimes']) {

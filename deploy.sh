@@ -11,9 +11,9 @@ usage() {
 ./deploy.sh status|logs|down      查看状态、最近日志或移除容器和网络
 ./deploy.sh setup                 预构建网页、前端和 Python 镜像
 ./deploy.sh backup                在线备份数据库并检查备份完整性
-./deploy.sh e2e                   用临时数据库验证登录、保存与迁移
+./deploy.sh e2e                   用临时数据库验证登录、保存和跨浏览器读取
 ./deploy.sh build                 生成可离线使用的 dist/
-./deploy.sh test                  离线复算快照并运行 Python 测试
+./deploy.sh test                  离线复算快照并运行服务端和 Python 测试
 ./deploy.sh browser [网址或文件]  浏览器回归测试，默认 dist/index.html
 ./deploy.sh update [--source-only] [--refresh-history]
                                   联网更新，默认同步当前站点

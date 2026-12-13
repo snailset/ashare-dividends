@@ -47,7 +47,7 @@ import './style.css'
 import './panels.css'
 import { Portfolio } from './portfolio'
 import { usePersonal } from './personal'
-import { AccountButton, AccountPanel, MigrationPrompt } from './account'
+import { AccountButton, AccountPanel } from './account'
 import './portfolio.css'
 
 type Sort = 'name' | 'price' | 'change' | 'yieldRate' | 'ttm' | 'times' | 'pe' | 'streak'
@@ -280,7 +280,6 @@ function App() {
         </div>
       </header>
       <main className="wrap">
-        <MigrationPrompt account={account} />
         {invest ? (
           <Portfolio
             busy={account.busy}

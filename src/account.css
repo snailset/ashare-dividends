@@ -14,23 +14,6 @@
 .account-trigger[data-sync='error'] {
   color: #b0472f;
 }
-.account-prompt {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 18px;
-  color: #285e57;
-  padding: 14px 18px;
-  margin-top: 18px;
-  background: var(--light);
-  border: 1px solid #c8e9e1;
-  border-radius: 10px;
-  font-size: 13px;
-  line-height: 1.6;
-}
-.account-prompt span {
-  margin-right: auto;
-}
 .account-body {
   overflow-wrap: anywhere;
 }
@@ -54,40 +37,11 @@
   padding: 0 12px;
   font-size: 16px;
 }
-.account-body .account-tip {
-  background: var(--light);
-  color: #126555;
-  padding: 12px;
-  border-radius: 9px;
-}
-.account-review {
-  margin-top: 24px;
-  padding: 18px 0;
-  border-top: 1px solid var(--line);
-}
 .account-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
   margin-top: 16px;
-}
-.account-actions label {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-}
-.account-actions label:focus-within {
-  outline: 2px solid #28af9c;
-  outline-offset: 2px;
-}
-.account-actions input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
 }
 .account-logout {
   margin-top: 24px;
@@ -113,8 +67,6 @@
 }
 @media (max-width: 760px) {
   .utility .account-trigger span { display: block; max-width: 5em; }
-  .account-prompt span { width: 100%; }
-  .account-prompt { padding: 11px 14px; }
 }
 @media (max-width: 420px) {
   .utility .account-trigger span { display: none; }

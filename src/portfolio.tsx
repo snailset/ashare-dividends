@@ -484,7 +484,7 @@ export function Portfolio({
       <p className="privacy">
         <ShieldCheck size={15} />
         {offline
-          ? '持仓只保存在当前浏览器。可从“离线数据”导出并迁移到网站。'
+          ? '持仓只保存在当前浏览器。清理浏览器数据前，请先备份持仓。'
           : '持仓保存在当前账户下，可在其他设备登录查看。请妥善保管导出的备份。'}
       </p>
       {edit !== null && (

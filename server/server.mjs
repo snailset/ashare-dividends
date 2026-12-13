@@ -43,7 +43,7 @@ export function createApp({ filename, root, e2e = false, secure = false }) {
       return { ok: true, e2e }
     }
     const auth = action === 'POST /api/login' || action === 'POST /api/register'
-    const write = action === 'PUT /api/state' || action === 'POST /api/migrate'
+    const write = action === 'PUT /api/state'
     if (req.method !== 'GET') {
       const origin = (secure ? 'https://' : 'http://') + req.headers.host
       if (req.headers.origin !== origin) throw new StoreError(403, '请从本站页面提交。')
@@ -70,8 +70,7 @@ export function createApp({ filename, root, e2e = false, secure = false }) {
     // 多个标签共享同一会话。另一个标签切换账号后，旧页面不能覆盖新账号。
     const { user: expected, ...data } = body
     if (expected !== user.username) throw new StoreError(409, '登录账号已切换，请刷新页面。')
-    const save = path === '/api/migrate' ? store.migrate : store.save
-    return { user: user.username, ...save(user.id, data) }
+    return { user: user.username, ...store.save(user.id, data) }
   }
 
   const server = createServer({ requestTimeout: 30000 }, async (req, res) => {

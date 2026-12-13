@@ -52,12 +52,12 @@ docker logs --tail 50 ashare-dividends
 ```bash
 ./deploy.sh update                    # 联网更新仓库和在用站点
 ./deploy.sh update --source-only      # 先更新仓库，确认后用 deploy 发布
-./deploy.sh test                      # 独立运行 Python 校验
+./deploy.sh test                      # 运行服务端与 Python 测试
 ./deploy.sh browser http://127.0.0.1:8888/  # 在线回归
 ./deploy.sh browser                   # 离线回归，使用 dist/index.html
 ```
 
-日常更新无需重启网页，也不会启动已停止的网页容器。更新任务与部署共用文件锁。浏览器测试首次运行会构建含 Chromium 和中文字体的独立镜像。个人数据迁移和 JSON 导入方法见 [首次登录和迁移](../README.md#首次登录和迁移)。
+日常更新无需重启网页，也不会启动已停止的网页容器。更新任务与部署共用文件锁。浏览器测试首次运行会构建含 Chromium 和中文字体的独立镜像。
 
 本项目不安装自动更新任务。需要定时更新时，可在已有调度器中按北京时间周一至周五 18:30 运行 `/data00/source/ashare-dividends/deploy.sh update`，并确保任务用户有 Docker 权限和所需的代理环境。
 
@@ -70,9 +70,8 @@ docker logs --tail 50 ashare-dividends
 | `users` | 账号、随机盐和 scrypt 密码摘要 |
 | `sessions` | 随机会话令牌的摘要、用户 ID 和到期时间。会话有效期 30 天，退出时撤销当前会话 |
 | `user_state` | 每个账号一条记录，持仓、自选和策略各占一个 JSON 字段，共用递增版本号 |
-| `user_imports` | 按账号记录已迁移数据的摘要，避免重复导入 |
 
-每次保存都核对当前会话、用户名和数据版本。迁移在同一 SQLite 事务里合并三类数据并记录摘要。单次提交上限为 8 MiB。存储目录与 `current` 和 `releases/` 分离，发布、回退前端、停止或删除容器都不会删除数据库。
+每次保存都核对当前会话、用户名和数据版本。单次提交上限为 8 MiB。存储目录与 `current` 和 `releases/` 分离，发布、回退前端、停止或删除容器都不会删除数据库。
 
 ### 在线备份
 
@@ -113,7 +112,7 @@ cd /data00/source/ashare-dividends
 curl -fsS http://127.0.0.1:8888/api/health
 ```
 
-`test` 在临时数据库中验证接口、账号隔离、合并、并发冲突和失败回滚，还会复算行情。`e2e` 只对回环地址上的独立服务写入合成数据，使用随容器销毁的测试库，验证新建账号、跨浏览器读取、迁移和异常处理。普通 `browser http://127.0.0.1:8888/` 只读检查实际网页。正式环境的健康接口返回 `{"ok":true,"e2e":false}`。
+`test` 在临时数据库中验证接口、账号隔离、数据校验和并发冲突，还会复算行情。`e2e` 只对回环地址上的独立服务写入合成数据，使用随容器销毁的测试库，验证注册登录、保存、跨浏览器读取和异常处理。普通 `browser http://127.0.0.1:8888/` 只读检查实际网页。正式环境的健康接口返回 `{"ok":true,"e2e":false}`。
 
 ## 端口与网络
 
