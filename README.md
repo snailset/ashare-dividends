@@ -4,8 +4,8 @@ A 股股息看板。用浏览器查看逐股历史、筛选股票、管理持仓
 
 - **访问网页**　从同一内网打开 `http://<服务器地址>:8888/`。如使用虚拟机端口映射，填宿主机地址和映射后的端口。在虚拟机内用 `http://127.0.0.1:8888/`。
 - **首次部署**　按 [Linux 部署指南](deploy/README.md) 安装依赖、发布快照并启动 Nginx。已有快照可直接部署，首次使用无需联网拉取行情。
-- **日常更新**　在仓库运行 `./linux.sh update`。成功后刷新网页，检查收盘日。自动更新可按需开启。
-- **离线打开**　运行 `./linux.sh build` 后把整个 `dist/` 复制到电脑，打开其中的 `index.html`。查看原始公告需要联网。
+- **日常更新**　在仓库运行 `./deploy.sh update`。成功后刷新网页，检查收盘日。自动更新可按需开启。
+- **离线打开**　运行 `./deploy.sh build` 后把整个 `dist/` 复制到电脑，打开其中的 `index.html`。查看原始公告需要联网。
 
 | 默认位置 | 用途 |
 | --- | --- |
@@ -70,10 +70,10 @@ A 股股息看板。用浏览器查看逐股历史、筛选股票、管理持仓
 在仓库目录运行。建议在北京时间收盘且各数据源完成更新后执行。周一至周五 09:15 起至 15:15 前拒绝使用盘中报价。休市日可能仍返回上一交易日，以页面标注的收盘日为准。
 
 ```bash
-./linux.sh update                    # 更新仓库与线上快照
-./linux.sh update --source-only      # 仅更新仓库数据，便于先核对
-./linux.sh update --refresh-history  # 重拉全池上市以来的日线和旧分红
-./linux.sh recheck-pdf               # 强制重新下载并核对当前快照的公告
+./deploy.sh update                    # 更新仓库与线上快照
+./deploy.sh update --source-only      # 仅更新仓库数据，便于先核对
+./deploy.sh update --refresh-history  # 重拉全池上市以来的日线和旧分红
+./deploy.sh recheck-pdf               # 强制重新下载并核对当前快照的公告
 ```
 
 日常更新复用逐股旧档，刷新最近 280 根日线和 2021 年起的分配记录。新股票或近端窗口无法覆盖断档时会补拉完整日线。核验通过且相关字段未变的公告会复用已有记录。
@@ -87,11 +87,11 @@ A 股股息看板。用浏览器查看逐股历史、筛选股票、管理持仓
 前端使用 React、TypeScript、Vite 和 Lucide。生产构建输出普通脚本和 CSS，不依赖 CDN。Python 采集端使用 `xlrd` 和 `pypdf` 直接核验成分表和公告。开发前需准备 Python 3.11+、Node.js 22.12+ 或 24、npm 和 Bash。完整安装步骤见 [部署指南](deploy/README.md)。
 
 ```bash
-./linux.sh setup       # 根据 requirements.txt 和 package-lock.json 安装依赖
-./linux.sh test        # 离线复算历史、对账、发布与回滚测试
-./linux.sh build       # TypeScript 检查和生产构建
-./linux.sh browser     # 用独立浏览器测试 dist/index.html，模拟断网
-./linux.sh browser http://127.0.0.1:8888/  # 测试在线版本
+./deploy.sh setup       # 根据 requirements.txt 和 package-lock.json 安装依赖
+./deploy.sh test        # 离线复算历史、对账、发布与回滚测试
+./deploy.sh build       # TypeScript 检查和生产构建
+./deploy.sh browser     # 用独立浏览器测试 dist/index.html，模拟断网
+./deploy.sh browser http://127.0.0.1:8888/  # 测试在线版本
 ```
 
 使用系统 Node 时可直接运行 `npm run dev`。使用仓库内 Node 时，先运行 `export PATH="$PWD/.tools/node/bin:$PATH"`。Vite 开发服务仅监听本机，线上由 Nginx 提供静态资源。

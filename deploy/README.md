@@ -43,17 +43,17 @@ apt-get install -y nginx python3-venv curl ca-certificates xz-utils util-linux
 
 ```bash
 cd /data00/source/ashare-dividends
-./linux.sh setup
-./linux.sh deploy
+./deploy.sh setup
+./deploy.sh deploy
 install -m 0644 deploy/nginx.conf /etc/nginx/conf.d/ashare-dividends.conf
 nginx -t && systemctl enable --now nginx && systemctl reload nginx
 ```
 
-`setup` 用 `.venv` 隔离 Python 依赖，用 `npm ci` 按锁文件安装前端依赖。部署会复算历史数据、执行测试、检查 TypeScript，再生成 `dist/`。更新前端时再次运行 `./linux.sh deploy` 即可。依赖有变化时先运行 `setup`。
+`setup` 用 `.venv` 隔离 Python 依赖，用 `npm ci` 按锁文件安装前端依赖。部署会复算历史数据、执行测试、检查 TypeScript，再生成 `dist/`。更新前端时再次运行 `./deploy.sh deploy` 即可。依赖有变化时先运行 `setup`。
 
 每次发布只复制 HTML、脚本、样式、图标和快照，完成后原子切换 `current`。构建不完整或收盘日比线上旧时，保留当前版本。旧版本留在 `releases/`。日常数据更新只替换在用版本中的快照，不创建新版本。
 
-自定义目录时保持 `ASHARE_HOME` 环境变量、Nginx 的 `root` 和 systemd 的路径一致。例如 `ASHARE_HOME=/srv/dividends ./linux.sh deploy` 对应 `root /srv/dividends/current;`。修改端口时同步修改外层转发。
+自定义目录时保持 `ASHARE_HOME` 环境变量、Nginx 的 `root` 和 systemd 的路径一致。例如 `ASHARE_HOME=/srv/dividends ./deploy.sh deploy` 对应 `root /srv/dividends/current;`。修改端口时同步修改外层转发。
 
 ## 3. 验证访问
 
@@ -61,7 +61,7 @@ nginx -t && systemctl enable --now nginx && systemctl reload nginx
 systemctl is-active nginx
 curl -fsSI http://127.0.0.1:8888/
 curl -fsS --compressed http://127.0.0.1:8888/snapshot.js | cmp - public/snapshot.js
-./linux.sh browser http://127.0.0.1:8888/
+./deploy.sh browser http://127.0.0.1:8888/
 ```
 
 首页应返回 HTTP 200，`cmp` 成功时无输出。浏览器测试会在独立上下文中验证筛选、CSV、历史走势、持仓和备份恢复。默认使用 `/usr/bin/google-chrome`，可用 `CHROME_BIN` 指定其他 Chromium 可执行文件。没有系统浏览器时，可运行以下命令安装 Playwright Chromium 及其依赖。
@@ -77,7 +77,7 @@ export PATH="$PWD/.tools/node/bin:$PATH"
 
 ## 收盘后定时更新
 
-手动执行 `./linux.sh update` 即可更新。定时器可选，安装后需要显式启用。按北京时间周一至周五 18:30 运行，不受服务器使用 UTC 的影响，关机期间错过的任务不补跑。程序仍会核验休市日的实际收盘日期。
+手动执行 `./deploy.sh update` 即可更新。定时器可选，安装后需要显式启用。按北京时间周一至周五 18:30 运行，不受服务器使用 UTC 的影响，关机期间错过的任务不补跑。程序仍会核验休市日的实际收盘日期。
 
 ```bash
 cd /data00/source/ashare-dividends

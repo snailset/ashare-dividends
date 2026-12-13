@@ -7,14 +7,14 @@ home=${ASHARE_HOME:-/data00/ashare-dividends}
 python=.venv/bin/python
 usage() {
     cat <<'HELP'
-./linux.sh setup                    安装 Python 和 npm 锁定依赖
-./linux.sh build                    类型检查并构建 dist/
-./linux.sh test                     离线复算快照、运行 Python 测试
-./linux.sh browser [网址或文件]     测试看板与持仓，默认 dist/index.html
-./linux.sh deploy                   运行离线校验、构建并切换网站版本
-./linux.sh update [--source-only] [--refresh-history]
+./deploy.sh setup                    安装 Python 和 npm 锁定依赖
+./deploy.sh build                    类型检查并构建 dist/
+./deploy.sh test                     离线复算快照、运行 Python 测试
+./deploy.sh browser [网址或文件]     测试看板与持仓，默认 dist/index.html
+./deploy.sh deploy                   运行离线校验、构建并切换网站版本
+./deploy.sh update [--source-only] [--refresh-history]
                                     联网更新，默认同步在用站点
-./linux.sh recheck-pdf              重新下载和核对本期公告
+./deploy.sh recheck-pdf              重新下载和核对本期公告
 HELP
 }
 
