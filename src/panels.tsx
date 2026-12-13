@@ -22,6 +22,8 @@ import {
   EventRow,
   Filter,
   industries,
+  groupOptions,
+  sourceNames,
   labels,
   matches,
   owners,
@@ -196,6 +198,12 @@ export function Editor({
             <Select label="全部性质" value={f.owner} choices={ownershipOptions} change={field('owner')} />
           </label>
         </div>
+        <div className="fields group-field">
+          <label>
+            股票池来源
+            <Select label="全部来源" choices={groupOptions} value={f.group || ''} change={field('group')} />
+          </label>
+        </div>
         <p className="hint">国企包括央企、地方国企及其他国企，按东方财富 F10 机构性质归类。</p>
         <h3>估值</h3>
         <div className="fields">
@@ -341,6 +349,15 @@ export function Details({ s, following, toggle }: { s: Stock; following: boolean
           {following ? '已自选' : '加入自选'}
         </button>
       </div>
+      <div className="member-links">
+        {s.representative && <span>行业代表股</span>}
+        {s.indexes.map((id) => (
+          <span key={id}>{sourceNames.get(id)}</span>
+        ))}
+      </div>
+      {s.code === '600989' && (
+        <p className="hint">差异化分红按公告中普通中小股东适用的每股税前金额统计。</p>
+      )}
       <div className="facts">
         {[
           ['TTM 股息率', pct(s.yieldRate)],
@@ -467,9 +484,22 @@ export function Help() {
       </div>
       <h3>样本与时间</h3>
       <p>
-        采用 <Link href={data.universeUrl}>中证红利 000922 成分表</Link>（{data.universeDate}
-        ），范围限于当期样本。股票按自行计算的股息率排序。样本中的个别股票近期可能没有派息。
+        {data.universeDate} 的 7 个红利指数合并去重后有{' '}
+        {stocks.filter((s) => s.indexes.some((k) => k !== '000300')).length} 只。另筛查沪深 300 中股息率达到{' '}
+        {data.threshold}% 的股票，并保留 {data.representatives.length}{' '}
+        只行业代表股供长期比较。多项入选的股票只计一次。
       </p>
+      <p>
+        “多指数入选”指至少进入两个红利指数。行业代表股是人工整理的跨行业观察名单，可能低于筛选门槛。指数归属与企业性质采用不同分类。需要固定股息率门槛时，可在列表中直接筛选。
+      </p>
+      <div className="source-grid">
+        {data.sources.map((item) => (
+          <Link key={item.id} href={item.url}>
+            {item.name} · {item.id}
+          </Link>
+        ))}
+      </div>
+      <p>以上链接下载官网最新成分表，可能与快照日期不同。</p>
       <p>
         收盘日为 {asOf}。本地快照生成于 {data.generated.slice(0, 16).replace('T', ' ')}
         （北京时间）。运行更新脚本后刷新页面即可。

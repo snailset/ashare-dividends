@@ -148,10 +148,42 @@ def read_snapshot(path):
 
 
 class PublishedDataTests(unittest.TestCase):
+    def test_pool_covers_sources_and_representatives(self):
+        data = read_snapshot(ROOT / "public" / "snapshot.js")
+        members = {stock["code"]: stock for stock in data["stocks"]}
+        self.assertEqual(len(data["sources"]), 8)
+        for source in data["sources"]:
+            if source["id"] != "000300":
+                self.assertEqual(
+                    sum(source["id"] in s["indexes"] for s in members.values()), source["size"]
+                )
+        self.assertEqual(
+            set(data["representatives"]), {k for k, s in members.items() if s["representative"]}
+        )
+        self.assertTrue({"600941", "600900", "000333"} <= members.keys())
+        for s in members.values():
+            self.assertTrue(
+                s["representative"]
+                or any(idx != "000300" for idx in s["indexes"])
+                or ("000300" in s["indexes"] and s["yieldRate"] >= data["threshold"])
+            )
+        self.assertEqual(data["verifiedEvents"], sum(s["times"] for s in members.values()))
+        self.assertEqual(
+            data["verifiedPDFs"],
+            len(
+                {
+                    e["announcement"]
+                    for s in members.values()
+                    for e in s["events"]
+                    if data["start"] < e["exDate"] <= data["asOf"] and e["cash"] > 0
+                }
+            ),
+        )
+
     def test_snapshot_invariants(self):
         data = read_snapshot(ROOT / "public" / "snapshot.js")
         stocks, days = data["stocks"], data["dates"]
-        self.assertEqual(len(stocks), 100)
+        self.assertGreaterEqual(len(stocks), 100)
         self.assertEqual(len({s["code"] for s in stocks}), len(stocks))
         self.assertEqual(days, sorted(set(days)))
         self.assertGreaterEqual(len(days), 210)

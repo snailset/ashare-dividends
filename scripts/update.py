@@ -9,7 +9,8 @@ import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from market import CN, CSI, constituents, market
+from market import CN, market
+from universe import select_universe, annotate
 from profiles import get_profiles
 from dividends import get_dividends
 from verify import get_check
@@ -106,14 +107,13 @@ def build_snapshot(member_day, members, asof, quotes, prices, profiles, events, 
         "dates": dates,
         "stocks": stocks,
         "universeDate": member_day.isoformat(),
-        "universeUrl": CSI,
         "generated": datetime.now(CN).isoformat(timespec="seconds"),
     }
 
 
 def snapshot():
-    print("1/4  下载中证红利官方成分表", flush=True)
-    member_day, members = constituents()
+    print("1/4  下载七个红利指数与沪深 300 官方成分表", flush=True)
+    member_day, members, sources, memberships, reps = select_universe(previous_year, cash_total)
     codes = list(members)
     print("2/4  获取日线和企业资料，用不复权日线核对腾讯收盘价", flush=True)
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -127,7 +127,8 @@ def snapshot():
         events = get_dividends(codes, since)
         checks = checking.result()
     print("4/4  计算每个交易日的近 12 个月股息率", flush=True)
-    return build_snapshot(member_day, members, asof, quotes, prices, profiles, events, checks)
+    data = build_snapshot(member_day, members, asof, quotes, prices, profiles, events, checks)
+    return annotate(data, sources, memberships, reps)
 
 
 def replace_bytes(path, body):

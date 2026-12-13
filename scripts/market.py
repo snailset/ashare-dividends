@@ -40,17 +40,17 @@ def fetch(url):
             time.sleep(1 + i)
 
 
-def constituents():
-    sheet = xlrd.open_workbook(file_contents=fetch(CSI)).sheet_by_index(0)
+def constituents(index="000922", count=100):
+    sheet = xlrd.open_workbook(file_contents=fetch(CSI.replace("000922", index))).sheet_by_index(0)
     days, members = set(), {}
     for i in range(1, sheet.nrows):
         day, idx, _, _, code, name = sheet.row_values(i)[:6]
-        if idx != "000922" or not re.fullmatch("[0369][0-9]{5}", code):
+        if idx != index or not re.fullmatch("[0369][0-9]{5}", code):
             raise ValueError(f"中证指数文件格式或代码异常 {code}")
         days.add(date.fromisoformat(day))
-        members[code] = name.strip()
-    if len(days) != 1 or len(members) != 100 or sheet.nrows != 101:
-        raise ValueError("中证红利样本日期不一致或数量不为 100")
+        members[code] = "".join(name.split())
+    if len(days) != 1 or len(members) != count or sheet.nrows != count + 1:
+        raise ValueError(f"{index} 样本日期不一致或数量不为 {count}")
     return days.pop(), members
 
 

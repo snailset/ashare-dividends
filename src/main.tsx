@@ -22,6 +22,8 @@ import {
 import {
   amount,
   asOf,
+  data,
+  groupOptions,
   direction,
   download,
   empty,
@@ -157,7 +159,8 @@ function App() {
       basket
         .filter(
           (s) =>
-            matches(s, filter) && (s.name + s.code).toLowerCase().includes(search.trim().toLowerCase()),
+            matches(s, filter) &&
+            (s.name + s.code).toLowerCase().includes(search.replace(/\s/g, '').toLowerCase()),
         )
         .sort((a, b) => {
           const x = a[sort] ?? -Infinity,
@@ -219,6 +222,13 @@ function App() {
   }
   const pages = Math.ceil(rows.length / size)
   const current = Math.min(pages || 1, page)
+  const lead = data.representatives
+    .slice(0, 6)
+    .map((k) => pool.get(k)!)
+    .filter(Boolean)
+  const pagesToShow = Array.from({ length: pages }, (_, i) => i + 1).filter(
+    (p) => pages <= 7 || p === 1 || p === pages || Math.abs(p - current) <= 1,
+  )
   const advanced = labels({ ...filter, industry: '', owner: '' })
   const count = Object.keys(watches).length
   const showEmpty = watch && !basket.length
@@ -277,7 +287,9 @@ function App() {
         <div className="title">
           <div className="heading">
             <h1>{calendar ? '分红日历' : watch ? '我的自选' : 'A 股高股息看板'}</h1>
-            <span className="index-label">{watch ? count + ' 只自选' : '中证红利 · 000922'}</span>
+            <span className="index-label">
+              {watch ? count + ' 只自选' : '综合股票池 · ' + stocks.length + ' 只'}
+            </span>
           </div>
           {!calendar && !showEmpty && actions}
         </div>
@@ -305,6 +317,20 @@ function App() {
           </section>
         ) : (
           <>
+            {!watch && !search && !labels(filter).length && (
+              <section className="card leaders" aria-label="行业代表股速览">
+                <button className="all-leaders" onClick={() => apply({ ...empty, group: 'featured' })}>
+                  行业代表股 <ChevronRight size={15} />
+                </button>
+                <div className="shortcuts">
+                  {lead.map((s) => (
+                    <button key={s.code} onClick={() => open(s)} title={s.name + ' · 近 12 个月股息率'}>
+                      {s.name} <b>{pct(s.yieldRate)}</b>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
             {!!rows.length && (
               <div className="charts">
                 <Trend rows={rows} explain={help} />
@@ -353,6 +379,12 @@ function App() {
                       </button>
                     )}
                   </label>
+                  <Select
+                    label="全部来源"
+                    value={filter.group || ''}
+                    choices={groupOptions}
+                    change={(group) => apply({ ...filter, group })}
+                  />
                   <Select
                     label="全部行业"
                     choices={industries}
@@ -494,14 +526,13 @@ function App() {
                     >
                       <ChevronLeft size={16} />
                     </button>
-                    {Array.from({ length: pages }, (_, i) => (
-                      <button
-                        key={i}
-                        className={current === i + 1 ? 'active' : ''}
-                        onClick={() => setPage(i + 1)}
-                      >
-                        {i + 1}
-                      </button>
+                    {pagesToShow.map((p, i) => (
+                      <span key={p} className="page-link">
+                        {i > 0 && pagesToShow[i - 1] < p - 1 && <span aria-hidden="true">…</span>}
+                        <button className={current === p ? 'active' : ''} onClick={() => setPage(p)}>
+                          {p}
+                        </button>
+                      </span>
                     ))}
                     <button
                       disabled={current >= pages}

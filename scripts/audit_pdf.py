@@ -72,35 +72,44 @@ def download(url):
 def verify(url, rows):
     digest, pages = download(url)
     text = "".join(pages)
-    amounts = [(per_share(m), i, m[0]) for i, page in enumerate(pages, 1) for m in CASH.finditer(page)]
+    amounts = [
+        (per_share(m), i, m[0]) for i, page in enumerate(pages, 1) for m in CASH.finditer(page)
+    ]
     # 合并公告可以列出两笔派息，如兔宝宝 2026-06-01。首项应等于分项合计。
     total = sum(Decimal(str(r["cash"])) for r in rows)
-    # 有些公告首项是全年累计数，须同时找到中期、末期及本次实际到账前的税前分配方案。
+    # 有些公司在首页先列出全年合计、除息参考价或原预案。仅在正文明确本次方案，
+    # 且相应的分项合计或调整依据也得到确认时，接受与首页首项不同的金额。
     if not amounts or amounts[0][0] != total:
-        split = text.partition("本次实施的权益分派方案为")
-        actual = CASH.search(split[2])
-        if not (
-            actual
-            and per_share(actual) == total
-            and "全年" in split[0]
-            and "中期已" in split[0]
-            and "末期" in split[0]
+        section = re.search(r"二、(?:本次实施的)?(?:权益分派|利润分配|利润分派)方案", text)
+        before, after = (text[: section.start()], text[section.end() :]) if section else ("", "")
+        actual = CASH.search(after)
+        annual = (
+            "全年" in before
+            and "中期已" in before
+            and ("末期" in before or "年末以" in before)
             and len(amounts) >= 3
             and amounts[0][0] == amounts[1][0] + amounts[2][0]
             and amounts[2][0] == total
-        ):
+        )
+        adjusted = (
+            "除权除息价格计算时" in before or "分配比例由" in before and "变动至" in before
+        ) and any(per_share(m) == total for m in CASH.finditer(before))
+        if not actual or per_share(actual) != total or not (annual or adjusted):
             raise ValueError(f"公告金额与快照合计 {total} 不符或无法提取")
     for row in rows:
+        # 同一日期可能先出现在办税提示等段落。定位同时列出登记日、除权日的正文页。
         ex = day_pattern(row["exDate"])
-        match = ex.search(text)
-        context = text[max(0, match.start() - 90) : match.end()] if match else ""
-        if (
-            row["code"] not in pages[0]
-            or "除" not in context
-            or not day_pattern(row["recordDate"]).search(context)
-        ):
+        record = day_pattern(row["recordDate"])
+        page = None
+        for match in ex.finditer(text):
+            context = text[max(0, match.start() - 90) : match.end()]
+            if "除" in context and record.search(context):
+                page = next(
+                    i for i in range(1, len(pages) + 1) if len("".join(pages[:i])) >= match.end()
+                )
+                break
+        if row["code"] not in pages[0] or page is None:
             raise ValueError("未在首页确认代码，或未在除息日期附近确认登记日")
-        page = next((i for i, t in enumerate(pages, 1) if ex.search(t)), None)
         evidence = next((a for a in amounts if a[0] == Decimal(str(row["cash"]))), None)
         if not page or not evidence:
             raise ValueError(f"{row['period']} 分项金额或日期无法确认")
@@ -142,7 +151,9 @@ def audit(data, force=False):
             if not data["start"] < event["exDate"] <= data["asOf"] or not event["cash"]:
                 continue
             url = event.get("announcement") or ""
-            if not re.fullmatch(r"https://static\.cninfo\.com\.cn/finalpage/[0-9-]{10}/\d+\.PDF", url):
+            if not re.fullmatch(
+                r"https://static\.cninfo\.com\.cn/finalpage/[0-9-]{10}/\d+\.(?:PDF|pdf)", url
+            ):
                 raise ValueError(f"{stock['code']} {event['exDate']} 缺少可核验的巨潮公告")
             row = {"code": stock["code"], **{k: event[k] for k in FIELDS[1:]}}
             rows.append(row)

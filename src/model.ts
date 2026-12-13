@@ -8,6 +8,8 @@ export type EventRow = {
   announcement?: string
 }
 export type Stock = {
+  indexes: string[]
+  representative: boolean
   name: string
   code: string
   price: number
@@ -38,7 +40,9 @@ type Data = {
   dates: string[]
   stocks: Stock[]
   universeDate: string
-  universeUrl: string
+  sources: { id: string; name: string; size: number; url: string }[]
+  representatives: string[]
+  threshold: number
   generated: string
 }
 declare global {
@@ -49,6 +53,20 @@ declare global {
 export const data = window.DIVIDENDS
 export const { stocks, asOf, dates, start } = data
 export const pool = new Map(stocks.map((s) => [s.code, s]))
+export const sourceNames = new Map(data.sources.map((item) => [item.id, item.name]))
+export const groupOptions: [string, string][] = [
+  ['featured', '行业代表股'],
+  ['multiple', '多指数入选'],
+  ['blue', '沪深300 ≥ ' + data.threshold + '%'],
+  ...data.sources.filter((i) => i.id !== '000300').map((i) => [i.id, i.name] as [string, string]),
+]
+export function matchesGroup(s: Stock, group?: string) {
+  if (!group) return true
+  if (group === 'featured') return s.representative
+  if (group === 'multiple') return s.indexes.filter((k) => k !== '000300').length >= 2
+  if (group === 'blue') return s.indexes.includes('000300') && s.yieldRate >= data.threshold
+  return s.indexes.includes(group)
+}
 export const industries = [...new Set(stocks.map((s) => s.industry))].sort((a, b) =>
   a.localeCompare(b, 'zh'),
 )
@@ -99,6 +117,7 @@ export const tiers = [
   { label: '低于 3%', min: 0, max: 3 },
 ]
 export const empty = {
+  group: '',
   min: '',
   high: '',
   industry: '',
@@ -119,6 +138,7 @@ export const presets: Plan[] = [
 ]
 export function matches(s: Stock, f: Filter) {
   return (
+    matchesGroup(s, f.group) &&
     (!f.excludeExpiry || !expiring.get(s.code)?.length) &&
     (!f.industry || s.industry === f.industry) &&
     (!f.owner ||
@@ -136,6 +156,7 @@ export function matches(s: Stock, f: Filter) {
 }
 export function labels(f: Filter) {
   return [
+    groupOptions.find((g) => g[0] === f.group)?.[1],
     f.industry,
     f.owner,
     f.min && '股息率 ≥ ' + f.min + '%',
@@ -156,6 +177,8 @@ export function download(rows: Stock[]) {
       '行业',
       '企业性质',
       '实控人',
+      '所属指数',
+      '行业代表股',
       '收盘日',
       '收盘价(元)',
       '日涨跌幅',
@@ -174,6 +197,8 @@ export function download(rows: Stock[]) {
       s.industry,
       s.ownershipRaw,
       s.controller,
+      s.indexes.map((k) => sourceNames.get(k)).join(' / '),
+      s.representative ? '是' : '否',
       asOf,
       s.price,
       pct(s.change),
