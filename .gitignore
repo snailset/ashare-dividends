@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.packages/
+__pycache__/
+*.log
+*.pyc
+.tools/
+logs/
