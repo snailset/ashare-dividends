@@ -2,7 +2,9 @@
 !Dockerfile
 !deploy/
 !deploy/*.Dockerfile
-!deploy/nginx.conf
+!server/
+!server/*.mjs
+server/*.test.mjs
 !package.json
 !package-lock.json
 !requirements.txt

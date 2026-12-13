@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { amount, asOf, direction, pct, period, pool, Stock, stocks } from './model'
 import { Panel, Source } from './panels'
+import { offline } from './personal'
 import { firstMonth, forecast, Lot, monthLabel, Payment, positions, validLot } from './projection'
 
 const money = (v: number) =>
@@ -32,11 +33,13 @@ function backup(lots: Lot[]) {
 }
 
 function HoldingForm({
+  busy,
   initial,
   code,
   done,
   cancel,
 }: {
+  busy: boolean
   code: string
   initial?: Lot
   done: (lot: Lot) => void
@@ -138,8 +141,8 @@ function HoldingForm({
         <button type="button" className="btn" onClick={cancel}>
           取消
         </button>
-        <button className="btn primary" disabled={!ok} type="submit">
-          保存持仓
+        <button className="btn primary" disabled={!ok || busy} type="submit">
+          {busy ? '保存中…' : '保存持仓'}
         </button>
       </div>
     </form>
@@ -240,17 +243,19 @@ function IncomeCalendar({ payments, open }: { payments: Payment[]; open: (s: Sto
 }
 
 export function Portfolio({
+  busy,
   open,
   lots,
   save,
   initialCode,
   clearCode,
 }: {
+  busy: boolean
   initialCode: string
   clearCode: () => void
   open: (s: Stock) => void
   lots: Lot[]
-  save: (lots: Lot[]) => void
+  save: (lots: Lot[]) => Promise<boolean>
 }) {
   const [edit, setEdit] = useState<number | null>(initialCode ? -1 : null)
   const [expanded, setExpanded] = useState('')
@@ -266,9 +271,9 @@ export function Portfolio({
     setEdit(null)
     clearCode()
   }
-  function add(lot: Lot) {
-    save(edit === -1 ? [...lots, lot] : lots.map((v, i) => (i === edit ? lot : v)))
-    close()
+  async function add(lot: Lot) {
+    const next = edit === -1 ? [...lots, lot] : lots.map((v, i) => (i === edit ? lot : v))
+    if (await save(next)) close()
   }
   function remove(i: number) {
     const item = lots[i]
@@ -287,7 +292,7 @@ export function Portfolio({
       )
         throw Error()
       if (!lots.length || confirm('将用导入的 ' + data.lots.length + ' 笔持仓替换现有记录，确定继续？')) {
-        save(
+        const saved = await save(
           data.lots.map(({ code, price, shares, name }: Lot) => ({
             code,
             price,
@@ -295,7 +300,7 @@ export function Portfolio({
             name: pool.get(code)?.name ?? name,
           })),
         )
-        setExpanded('')
+        if (saved) setExpanded('')
       }
     } catch {
       alert('无法导入，请选择由攒股吃息导出的有效 JSON 备份。')
@@ -313,6 +318,7 @@ export function Portfolio({
         <div className="actions">
           <input
             hidden
+            disabled={busy}
             ref={upload}
             type="file"
             accept=".json"
@@ -322,7 +328,7 @@ export function Portfolio({
               if (f) void restore(f)
             }}
           />
-          <button className="btn" onClick={() => upload.current?.click()}>
+          <button className="btn" disabled={busy} onClick={() => upload.current?.click()}>
             <Upload />
             导入备份
           </button>
@@ -332,7 +338,7 @@ export function Portfolio({
               备份持仓
             </button>
           )}
-          <button className="btn primary" onClick={() => setEdit(-1)}>
+          <button className="btn primary" disabled={busy} onClick={() => setEdit(-1)}>
             <Plus />
             添加持仓
           </button>
@@ -442,11 +448,11 @@ export function Portfolio({
                               <div>
                                 {p.name} · 买入价 {lots[i].price} 元 × {lots[i].shares.toLocaleString()} 股
                                 <b>成本 {yuan(lots[i].price * lots[i].shares)}</b>
-                                <button onClick={() => setEdit(i)}>
+                                <button disabled={busy} onClick={() => setEdit(i)}>
                                   <Pencil size={14} />
                                   编辑
                                 </button>
-                                <button onClick={() => remove(i)}>
+                                <button disabled={busy} onClick={() => remove(i)}>
                                   <Trash2 size={14} />
                                   删除
                                 </button>
@@ -469,7 +475,7 @@ export function Portfolio({
           </div>
           <h2>记录第一笔持仓</h2>
           <p>填入股票、买入价和股数，查看市值、成本股息率和每月预计分红。</p>
-          <button className="btn primary" onClick={() => setEdit(-1)}>
+          <button className="btn primary" disabled={busy} onClick={() => setEdit(-1)}>
             <Plus />
             添加第一笔
           </button>
@@ -477,11 +483,13 @@ export function Portfolio({
       )}
       <p className="privacy">
         <ShieldCheck size={15} />
-        持仓只保存在当前浏览器。清理数据或换设备前，请先备份持仓。
+        {offline
+          ? '持仓只保存在当前浏览器。可从“离线数据”导出并迁移到网站。'
+          : '持仓保存在当前账户下，可在其他设备登录查看。请妥善保管导出的备份。'}
       </p>
       {edit !== null && (
         <Panel title={edit === -1 ? '添加持仓' : '编辑持仓'} close={close}>
-          <HoldingForm code={initialCode} initial={lots[edit]} done={add} cancel={close} />
+          <HoldingForm busy={busy} code={initialCode} initial={lots[edit]} done={add} cancel={close} />
         </Panel>
       )}
     </>

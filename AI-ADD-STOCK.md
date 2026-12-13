@@ -1,6 +1,6 @@
 # 给 AI 的新增股票指南
 
-在 Linux 仓库 `/data00/source/ashare-dividends` 中操作。按 [Docker Compose 部署指南](deploy/README.md) 准备环境。更新、测试和发布通过容器执行，网页容器 `ashare-dividends` 只读访问宿主机上的 `/data00/ashare-dividends/current`。持仓、策略与自选存在浏览器里，更新过程无需读取或改动。
+在 Linux 仓库 `/data00/source/ashare-dividends` 中操作。按 [Docker Compose 部署指南](deploy/README.md) 准备环境。网页容器只读访问 `/data00/ashare-dividends/current`，个人数据单独保存在 `/data00/ashare-dividends/database/`。新增股票和行情核验不读取、不修改个人数据库。
 
 ## 1. 确认要加入的证券
 
@@ -64,5 +64,5 @@ cmp public/snapshot.js /data00/ashare-dividends/current/snapshot.js
 
 - 逐股档案在 `data/history/六位代码.json.gz`。解压后 `closes` 的日期升序与 `yieldHistory` 一一对应，`events` 保存分红明细，`cashSteps` 在滚动分子改变时记录日期和税前每股金额。核实 `data/coverage.csv` 的首日、末日、分红笔数和当前股息率。
 - 网页由 `public/snapshot.js` 提供 `window.DIVIDENDS`。每只股票的 `prices` 和 `yieldHistory` 对齐全局 `dates`，缺行情用 null。前端的股票池、标签、走势、日历、持仓搜索和估算共用这份数据。普通新增股票无需改 React 页面或手工编辑快照。
-- 刷新已部署的网页，按股票代码搜索，核对唯一结果、行业和来源标签。打开详情，切换“全部”，用日期框查上市首日、除息日前后、上年同日边界和快照日，检查导出 CSV。用隔离浏览器测试添加持仓、估算依据、备份和恢复。保留用户现有持仓不动。
+- 刷新已部署的网页，按股票代码搜索，核对唯一结果、行业和来源标签。打开详情，切换“全部”，用日期框查上市首日、除息日前后、上年同日边界和快照日，检查导出 CSV。用 `./deploy.sh e2e` 在临时数据库验证添加持仓、估算依据、备份和恢复。保留用户现有持仓不动。
 - 确认仓库与在用站点的两份快照逐字节一致。检查 Git 变更，只提交名单、数据、公告依据、必要适配、测试与说明。持仓备份包含个人投资明细，不能纳入仓库。

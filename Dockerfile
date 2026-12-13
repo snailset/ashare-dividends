@@ -14,6 +14,9 @@ COPY requirements.txt ./
 RUN pip install --disable-pip-version-check --no-cache-dir -r requirements.txt
 ENTRYPOINT ["python", "-Bu"]
 
-FROM nginx:stable-alpine AS web
-RUN sed -i 's/^worker_processes .*;/worker_processes 2;/' /etc/nginx/nginx.conf
-COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
+FROM node:24-bookworm-slim AS web
+WORKDIR /app
+COPY server/*.mjs ./
+USER 10001:10001
+EXPOSE 8888
+CMD ["node", "main.mjs"]

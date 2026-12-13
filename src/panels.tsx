@@ -128,11 +128,13 @@ export function Select({
 export const ownershipOptions = ['国企', ...owners]
 type Apply = (f: Filter, name?: string) => void
 export function Editor({
+  busy,
   initial,
   rows,
   apply,
   existing,
 }: {
+  busy: boolean
   initial: Plan
   rows: Stock[]
   apply: Apply
@@ -242,9 +244,9 @@ export function Editor({
         <button type="button" className="text-button" onClick={() => setF(empty)}>
           清空条件
         </button>
-        <button className="btn primary" disabled={wrong || (saving && (!name.trim() || conflict))}>
+        <button className="btn primary" disabled={wrong || (saving && (busy || !name.trim() || conflict))}>
           {saving ? <Save /> : <Check />}
-          {saving ? '保存并应用' : '应用筛选'} · {count} 只
+          {saving ? (busy ? '保存中…' : '保存并应用') : '应用筛选'} · {count} 只
         </button>
       </div>
     </form>
@@ -252,11 +254,13 @@ export function Editor({
 }
 
 export function Library({
+  busy,
   plans,
   remove,
   edit,
   apply,
 }: {
+  busy: boolean
   plans: Plan[]
   remove: (p: Plan) => void
   edit: (p?: Plan) => void
@@ -284,12 +288,13 @@ export function Library({
           <button onClick={() => setDel('')}>取消删除</button>
           <button
             className="error"
+            disabled={busy}
             onClick={() => {
               remove(p)
               setDel('')
             }}
           >
-            确认删除
+            {busy ? '保存中…' : '确认删除'}
           </button>
         </div>
       ) : (
@@ -327,12 +332,14 @@ export function Source({ event: e }: { event: EventRow }) {
 }
 
 export function Details({
+  busy,
   s,
   following,
   toggle,
   hold,
 }: {
   s: Stock
+  busy: boolean
   following: boolean
   toggle: () => void
   hold: () => void
@@ -369,11 +376,11 @@ export function Details({
           </div>
         </div>
         <div className="stock-actions">
-          <button className={'btn ' + (following ? 'following' : '')} onClick={toggle}>
+          <button className={'btn ' + (following ? 'following' : '')} disabled={busy} onClick={toggle}>
             <Star fill={following ? 'currentColor' : 'none'} />
             {following ? '已自选' : '加入自选'}
           </button>
-          <button className="btn primary" onClick={hold}>
+          <button className="btn primary" disabled={busy} onClick={hold}>
             <Plus />
             添加持仓
           </button>
@@ -579,7 +586,10 @@ export function Help() {
       </p>
       <h3>自选和策略</h3>
       <p>
-        数据保存在当前浏览器本地。导出 CSV
+        {location.protocol === 'file:'
+          ? '离线版数据保存在当前浏览器。'
+          : '登录后，持仓、自选和策略保存在服务器。可在“我的账户”迁移旧的浏览器数据。'}
+        导出 CSV
         包含筛选后的所有分页。自选股调出指数后会保留代码提醒，不再提供新行情。
       </p>
       <div className="sources">

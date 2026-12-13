@@ -1,4 +1,4 @@
-const { launchBrowser, openDashboard } = require('./browser.cjs')
+const { launchBrowser, openDashboard, readOnly, saveAndWait, waitForSync } = require('./browser.cjs')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 
@@ -61,11 +61,14 @@ async function smoke() {
     await find('th .sorted').click()
     assert.notEqual(await find('.company small').first().textContent(), top)
     await find('th .sorted').click()
-    await find('.favorite').first().click()
-    await page.reload()
-    await find('nav button').nth(1).click()
-    assert.equal(await count(), 1)
-    assert.equal(await find('.company').first().textContent(), title)
+    if (!readOnly) {
+      await saveAndWait(page, () => find('.favorite').first().click())
+      await page.reload()
+      await waitForSync(page)
+      await find('nav button').nth(1).click()
+      assert.equal(await count(), 1)
+      assert.equal(await find('.company').first().textContent(), title)
+    }
     await find('.company').first().click()
     await find('dialog').getByText('收盘价', { exact: true }).filter({ visible: true }).last().click()
     await find('.detail input[type=checkbox]').check()
@@ -82,9 +85,13 @@ async function smoke() {
     await button('策略筛选').click()
     await find('.numeric input').first().fill('4')
     await find('dialog select').nth(1).selectOption('国企')
-    await find('.save input[type=checkbox]').check()
-    await find('.save input[type=text]').fill('国企测试')
-    await find('form button.primary').click()
+    if (!readOnly) {
+      await find('.save input[type=checkbox]').check()
+      await find('.save input[type=text]').fill('国企测试')
+    }
+    const apply = () => find('form button.primary').click()
+    if (readOnly) await apply()
+    else await saveAndWait(page, apply)
     const result = await count()
     assert.ok(result > 0 && result < total)
     for (const el of await find('td.yield').all()) assert.ok(parseFloat(await el.textContent()) >= 4)
@@ -92,13 +99,16 @@ async function smoke() {
     const csv = fs.readFileSync(await dl.path(), 'utf8')
     assert.equal(csv.split(/\r?\n/).length, result + 1)
     await page.reload()
-    await button('策略库').click()
-    await find('.plan .text-button').first().click()
-    assert.equal(await count(), result)
-    await button('策略库').click()
-    await button('删除策略').click()
-    await button('确认删除').click()
-    await close()
+    await waitForSync(page)
+    if (!readOnly) {
+      await button('策略库').click()
+      await find('.plan .text-button').first().click()
+      assert.equal(await count(), result)
+      await button('策略库').click()
+      await button('删除策略').click()
+      await saveAndWait(page, () => button('确认删除').click())
+      await close()
+    }
     await button('分红日历').click()
     await find('select').selectOption({ index: 1 })
     await find('.cal-table button').last().click()
@@ -114,7 +124,7 @@ async function smoke() {
       assert.equal(overflow, 0, '页面溢出 ' + width)
     }
     assert.deepEqual(errors, [])
-    console.log('看板测试通过，含 12 种屏宽、图表、排序、自选、策略、日历、导出和详情。CSV 数据行数', result)
+    console.log(readOnly ? '看板只读检查通过，未保存自选和策略。' : '看板及自选、策略回归通过。', '12 种屏宽，CSV 数据行数', result)
   } finally {
     await browser.close()
   }

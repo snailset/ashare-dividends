@@ -46,29 +46,9 @@ import { Details, Editor, Help, Library, ownershipOptions, Panel, Select, Source
 import './style.css'
 import './panels.css'
 import { Portfolio } from './portfolio'
-import { Lot } from './projection'
+import { usePersonal } from './personal'
+import { AccountButton, AccountPanel, MigrationPrompt } from './account'
 import './portfolio.css'
-
-function useStored<T>(key: string, initial: T): [T, (v: T) => void] {
-  const [v, update] = useState<T>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(key) ?? 'null') ?? initial
-    } catch {
-      return initial
-    }
-  })
-  return [
-    v,
-    (value) => {
-      update(value)
-      try {
-        localStorage.setItem(key, JSON.stringify(value))
-      } catch {
-        alert('浏览器未允许保存，刷新后设置会丢失。')
-      }
-    },
-  ]
-}
 
 type Sort = 'name' | 'price' | 'change' | 'yieldRate' | 'ttm' | 'times' | 'pe' | 'streak'
 type Section = '攒股吃息' | '看板' | '自选' | '日历'
@@ -144,9 +124,8 @@ function Calendar({ open }: { open: (s: Stock) => void }) {
 
 function App() {
   const [newCode, setNewCode] = useState('')
-  const [lots, saveLots] = useStored<Lot[]>('dividend-portfolio-v1', [])
-  const [watches, saveWatches] = useStored<Record<string, string>>('dividend-watch-v1', {})
-  const [plans, savePlans] = useStored<Plan[]>('dividend-plans-v1', [])
+  const account = usePersonal()
+  const { lots, watches, plans } = account.session
   const [section, setSection] = useState<Section>('看板')
   const [overlay, setOverlay] = useState<Overlay>(null)
   const [stock, setStock] = useState<Stock>(stocks[0])
@@ -183,7 +162,7 @@ function App() {
     const next = { ...watches }
     if (next[s.code]) delete next[s.code]
     else next[s.code] = s.name
-    saveWatches(next)
+    void account.save('watches', next)
   }
   function apply(f: Filter) {
     setFilter(f)
@@ -191,6 +170,7 @@ function App() {
     setOverlay(null)
   }
   function navigate(s: Section) {
+    if ((s === '自选' || s === '攒股吃息') && !account.ready()) return
     setNewCode('')
     setSection(s)
     setSearch('')
@@ -206,8 +186,11 @@ function App() {
     setDraft(p || { name: '', filter: empty })
     setOverlay('策略筛选')
   }
-  function save(f: Filter, name?: string) {
-    if (name) savePlans([{ name, filter: f }, ...plans.filter((p) => p.name !== draft.name)])
+  async function save(f: Filter, name?: string) {
+    if (name) {
+      const next = [{ name, filter: f }, ...plans.filter((p) => p.name !== draft.name)]
+      if (!(await account.save('plans', next))) return
+    }
     apply(f)
   }
   function head(title: string, k: Sort) {
@@ -292,18 +275,21 @@ function App() {
               <CircleHelp />
               <span>数据说明</span>
             </button>
+            <AccountButton account={account} />
           </div>
         </div>
       </header>
       <main className="wrap">
+        <MigrationPrompt account={account} />
         {invest ? (
           <Portfolio
+            busy={account.busy}
             key={newCode}
             initialCode={newCode}
             clearCode={() => setNewCode('')}
             open={open}
             lots={lots}
-            save={saveLots}
+            save={(next) => account.save('lots', next)}
           />
         ) : (
           <>
@@ -320,7 +306,7 @@ function App() {
               <div className="chips">
                 已调出样本，暂停更新（点击移除）
                 {dropped.map((code) => (
-                  <button key={code} onClick={() => toggle({ code, name: watches[code] })}>
+                  <button key={code} disabled={account.busy} onClick={() => toggle({ code, name: watches[code] })}>
                     {watches[code]} {code}
                     <X size={13} />
                   </button>
@@ -467,6 +453,7 @@ function App() {
                                 className={'favorite ' + (watches[s.code] ? 'yes' : '')}
                                 aria-label={(watches[s.code] ? '移除自选' : '加入自选') + s.name}
                                 aria-pressed={!!watches[s.code]}
+                                disabled={account.busy}
                                 onClick={(e) => {
                                   e.stopPropagation()
                                   toggle(s)
@@ -581,8 +568,10 @@ function App() {
         <Panel key={overlay} title={overlay} close={() => setOverlay(null)} wide={overlay === '个股详情'}>
           {overlay === '个股详情' ? (
             <Details
+              busy={account.busy}
               s={stock}
               hold={() => {
+                if (!account.ready()) return
                 navigate('攒股吃息')
                 setNewCode(stock.code)
                 window.scrollTo(0, 0)
@@ -591,15 +580,16 @@ function App() {
               toggle={() => toggle(stock)}
             />
           ) : overlay === '策略筛选' ? (
-            <Editor initial={draft} rows={basket} existing={plans} apply={save} />
+            <Editor busy={account.busy} initial={draft} rows={basket} existing={plans} apply={save} />
           ) : overlay === '策略库' ? (
             <Library
+              busy={account.busy}
               plans={plans}
               edit={(p) => {
                 navigate('看板')
                 edit(p)
               }}
-              remove={(p) => savePlans(plans.filter((x) => x !== p))}
+              remove={(p) => account.save('plans', plans.filter((x) => x !== p))}
               apply={(f) => {
                 navigate('看板')
                 apply(f)
@@ -610,6 +600,7 @@ function App() {
           )}
         </Panel>
       )}
+      <AccountPanel account={account} onLogout={() => navigate('看板')} />
     </>
   )
 }

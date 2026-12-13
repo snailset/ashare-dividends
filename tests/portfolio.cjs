@@ -1,4 +1,4 @@
-const { launchBrowser, openDashboard } = require('./browser.cjs')
+const { launchBrowser, openDashboard, readOnly, saveAndWait, waitForSync } = require('./browser.cjs')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 
@@ -17,7 +17,7 @@ async function run() {
       if (code) await fields.nth(0).fill(code)
       await fields.nth(1).fill(String(price))
       await fields.nth(2).fill(String(n))
-      await button('保存持仓').click()
+      await saveAndWait(p, () => button('保存持仓').click())
     }
     await openDashboard(p)
     await get('.search input').fill('000001')
@@ -51,6 +51,11 @@ async function run() {
     await get('dialog .detail .flex .accent').first().click()
     assert.ok((await get('.all-years>div').count()) >= 36)
     await p.keyboard.press('Escape')
+    if (readOnly) {
+      assert.deepEqual(errors, [])
+      console.log('历史定位和逐日导出只读检查通过，跳过持仓写入。')
+      return
+    }
     await get('.search input').fill('600941')
     await get('.company').first().click()
     await button('添加持仓').click()
@@ -90,6 +95,7 @@ async function run() {
     const backup = fs.readFileSync(await dl.path())
     assert.equal(JSON.parse(backup).lots.length, 3)
     await p.reload()
+    await waitForSync(p)
     await button('攒股吃息').click()
     assert.equal(await get('.holdings tbody').count(), 2)
     await get('.manage').first().click()
@@ -97,14 +103,16 @@ async function run() {
     await fill(null, 80, 700)
     assert.equal(await num(get('.holdings tbody td').nth(1)), 1000)
     p.once('dialog', (d) => d.accept())
-    await button('删除').first().click()
+    await saveAndWait(p, () => button('删除').first().click())
     assert.equal(await num(get('.holdings tbody td').nth(1)), 300)
     p.once('dialog', (d) => d.accept())
-    await get('input[type=file]').setInputFiles({
-      name: 'restore.json',
-      mimeType: 'application/json',
-      buffer: backup,
-    })
+    await saveAndWait(p, () =>
+      get('input[type=file]').setInputFiles({
+        name: 'restore.json',
+        mimeType: 'application/json',
+        buffer: backup,
+      }),
+    )
     await button('管理 2 笔').waitFor()
     assert.equal(await num(get('.holdings tbody td').nth(1)), 400)
     for (const width of [1440, 1080, 936, 790, 720, 480, 390, 360, 320]) {

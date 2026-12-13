@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
-    "test:browser": "node tests/site.cjs && node tests/portfolio.cjs"
+    "test:browser": "node tests/site.cjs && node tests/portfolio.cjs && node tests/storage.cjs"
   },
   "dependencies": {
     "lucide-react": "0.552.0",

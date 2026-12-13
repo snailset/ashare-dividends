@@ -19,14 +19,14 @@ services:
     # 挂载整个发布目录，切换 current 或原子替换快照后立即可见。
     volumes:
       - ${ASHARE_HOME:-/data00/ashare-dividends}:/srv/site:ro
+      - ${ASHARE_HOME:-/data00/ashare-dividends}/database:/database
+    environment:
+      - ASHARE_HTTPS=${ASHARE_HTTPS:-0}
     read_only: true
-    tmpfs:
-      - /var/cache/nginx
-      - /run
     security_opt:
       - no-new-privileges:true
     healthcheck:
-      test: ["CMD-SHELL", "test -s /srv/site/current/snapshot.js && wget -q -O /dev/null http://127.0.0.1:8888/"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8888/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 15s
       timeout: 3s
       retries: 3
@@ -55,6 +55,8 @@ services:
       args: *proxy
     tmpfs:
       - /data00/tmp/codex
+      # 采集任务只更新行情，不得访问个人数据库。
+      - /srv/site/database:mode=000
     environment:
       - http_proxy
       - https_proxy
@@ -68,6 +70,21 @@ services:
       - ./audit:/app/audit
       - ./public:/app/public
       - ${ASHARE_HOME:-/data00/ashare-dividends}:/srv/site
+
+  api-test:
+    profiles: [tools]
+    image: node:24-bookworm-slim
+    user: "10001:10001"
+    network_mode: none
+    read_only: true
+    working_dir: /app
+    volumes:
+      - ./server:/app:ro
+    tmpfs:
+      - /data00/tmp/codex:mode=1777
+    environment:
+      - TMPDIR=/data00/tmp/codex
+    command: ["node", "--test"]
 
   browser:
     profiles: [browser]
@@ -84,4 +101,5 @@ services:
       - ./dist:/app/dist:ro
     environment:
       - ASHARE_TEST_URL
+      - ASHARE_E2E
       - TMPDIR=/data00/tmp/codex
