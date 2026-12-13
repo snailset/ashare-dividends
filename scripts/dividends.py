@@ -61,6 +61,16 @@ _ADJUSTMENTS = {
 }
 
 
+# 实施公告中已核实的普通 A 股红利发放日，以 PDF 编号关联，未知时前端仅估计月份。
+_PAY_DATES = {
+    "1225712132": "2026-12-14",
+    "1225714122": "2026-12-15",
+    "1225715863": "2026-12-16",
+    "1225716614": "2026-12-16",
+    "1225718384": "2026-12-18",
+    "1225720858": "2026-12-18",
+}
+
 # 同力股份在新三板时的三份公告按旧代码 834599 发布，使用东方财富公告存档。
 _TONGLI_ARCHIVE = {
     "2020-05-19": "AN202005191379953118",
@@ -208,9 +218,7 @@ def _link(day, doc):
     return f"https://static.cninfo.com.cn/finalpage/{day}/{filename}"
 
 
-def get_dividends(
-    codes: list[str], since: str, *, include_links: bool = True
-) -> dict[str, list[dict]]:
+def get_dividends(codes: list[str], since: str, *, include_links: bool = True) -> dict[str, list[dict]]:
     """含起始日。返回税前每股现金、每股送转数，调用方按行情日截断未来除息。"""
     since = date.fromisoformat(since).isoformat()
     codes = list(dict.fromkeys(codes))
@@ -247,9 +255,7 @@ def get_dividends(
     if not include_links:
         return result
     # 索引仅保存历史公告 ID，不保存金额。增量查询失败时保留东方财富逐股来源。
-    index = json.loads(
-        Path(__file__).with_name("dividend_sources.json").read_text(encoding="utf-8")
-    )
+    index = json.loads(Path(__file__).with_name("dividend_sources.json").read_text(encoding="utf-8"))
     ids = {(c, d): doc for c, rows in index.items() for d, doc in rows.items()}
     missing = {
         (c, e["noticeDate"])
@@ -267,10 +273,10 @@ def get_dividends(
             notice = event["noticeDate"]
             if doc := ids.get((code, notice)):
                 event["announcement"] = _link(notice, doc)
+                if doc in _PAY_DATES:
+                    event["payDate"] = _PAY_DATES[doc]
             elif code == "920599" and notice in _TONGLI_ARCHIVE:
                 doc = _TONGLI_ARCHIVE[notice]
-                event["announcement"] = (
-                    f"https://data.eastmoney.com/notices/detail/920599/{doc}.html"
-                )
+                event["announcement"] = f"https://data.eastmoney.com/notices/detail/920599/{doc}.html"
         rows.sort(key=lambda e: (e["exDate"], e["cash"]), reverse=True)
     return result

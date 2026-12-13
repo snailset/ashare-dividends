@@ -4,6 +4,7 @@ param(
     [string]$PythonPath,
     [switch]$SourceOnly,
     [switch]$TestOnly,
+    [switch]$RefreshHistory,
     [switch]$RecheckPdf
 )
 $ErrorActionPreference = 'Stop'
@@ -51,6 +52,7 @@ try {
         Invoke-DividendsPython -Arguments @('scripts/audit_pdf.py','--force')
     } else {
         $params = @('scripts/update.py')
+        if ($RefreshHistory) { $params += "--refresh-history" }
         if (-not $SourceOnly) { $params += @('--deploy', $DeployDir) }
         Invoke-DividendsPython -Arguments $params
     }

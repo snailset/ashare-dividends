@@ -1,0 +1,640 @@
+/* 历史走势与逐日查询 */
+.ranges button {
+  min-width: 32px;
+  padding: 5px 8px;
+  white-space: nowrap;
+}
+.trend .trend-top {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.detail-trend {
+  height: auto;
+}
+.detail-trend .plot {
+  flex: none;
+  height: 164px;
+}
+.plot:focus-visible {
+  outline: 2px solid #77cabb;
+}
+.x-label {
+  white-space: nowrap;
+}
+.x5 {
+  transform: translateX(-65%);
+}
+.history-info {
+  font-size: 12px;
+  color: #627084;
+  margin-top: 10px;
+}
+.day-value,
+.history-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.day-value {
+  padding: 11px 13px;
+  background: var(--soft);
+  border-radius: 9px;
+}
+.day-value strong,
+.day-value b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.day-value .accent,
+.history-actions button {
+  color: var(--green);
+}
+.history-actions {
+  padding: 10px 0 0;
+}
+.history-actions input {
+  border: 1px solid var(--line);
+  padding: 4px 6px;
+  border-radius: 6px;
+  color: #42526a;
+}
+.history-actions span {
+  margin-right: auto;
+}
+.annual {
+  margin-bottom: 5px;
+}
+.all-years {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+  gap: 13px;
+}
+.annual + .hint {
+  margin: 10px 0 23px;
+}
+.annual > div {
+  min-width: 0;
+}
+.annual span {
+  font-size: 11px;
+}
+@media (min-width: 1061px) and (max-width: 1230px) {
+  .header {
+    gap: 30px;
+  }
+  nav {
+    gap: 20px;
+  }
+}
+@media (max-width: 1050px) {
+  .ranges button {
+    min-width: 30px;
+    padding: 5px;
+  }
+}
+@media (max-width: 960px) and (min-width: 761px) {
+  .ranges button {
+    min-width: 26px;
+    padding: 5px 4px;
+  }
+  .trend .trend-top h3 {
+    font-size: 14px;
+  }
+  .utility {
+    gap: 10px;
+  }
+}
+@media (max-width: 570px) {
+  .ranges {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .ranges button {
+    flex: 1;
+    padding: 4px 0;
+  }
+  .trend .trend-top {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .day-value {
+    display: grid;
+    grid-template-columns: auto auto;
+  }
+  .day-value > *:nth-child(2n) {
+    text-align: right;
+  }
+  .history-actions span {
+    width: 100%;
+  }
+  .annual:not(.all-years) {
+    overflow: auto;
+    justify-content: space-between;
+  }
+  .annual:not(.all-years) > div {
+    min-width: 44px;
+  }
+  .trend .plot {
+    margin-right: 17px;
+  }
+  .x-label {
+    font-size: 10px;
+  }
+  .x4 {
+    display: none;
+  }
+  nav {
+    gap: 3px;
+  }
+  nav button {
+    gap: 2px;
+  }
+}
+@media (max-width: 379px) {
+  nav button {
+    font-size: 12px;
+  }
+  nav em {
+    display: none;
+  }
+  .day-value {
+    display: flex;
+    gap: 8px;
+  }
+}
+/* 持仓 */
+.wealth {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.wealth .card {
+  display: flex;
+  flex-direction: column;
+  padding: 22px 24px;
+  gap: 9px;
+}
+.wealth span,
+.tablehead small,
+.privacy,
+.payout-total,
+.payout-legend,
+.no-pay,
+.projection-note,
+.wallet-empty p {
+  color: var(--muted);
+  font-size: 13px;
+}
+.wealth strong {
+  font-size: clamp(20px, 2.1vw, 32px);
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+  font-weight: 650;
+  line-height: 1.26;
+}
+.wealth small {
+  font-size: 13px;
+  color: #64758c;
+  overflow-wrap: anywhere;
+}
+.wealth .income {
+  background: linear-gradient(105deg, #e6f7f2, #f9fffd);
+  border-color: #cceae4;
+}
+.income strong,
+.manage,
+.payout-detail h3 + b,
+.payout-total b {
+  color: var(--green);
+}
+.wallet-empty {
+  margin-top: 20px;
+  padding: 74px 22px;
+  text-align: center;
+}
+.wallet-empty > div {
+  display: inline-flex;
+  color: var(--green);
+  position: relative;
+  background: var(--light);
+  padding: 19px;
+  border-radius: 25px;
+}
+.wallet-empty > div svg + svg {
+  position: absolute;
+  bottom: 12px;
+  right: 10px;
+  background: #e7f7f3;
+}
+.wallet-empty h2 {
+  margin: 20px 0 10px;
+  font-size: 20px;
+}
+.wallet-empty p {
+  margin-bottom: 22px;
+  line-height: 1.8;
+}
+.privacy {
+  margin: 22px auto 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+}
+.privacy svg {
+  flex: none;
+}
+.stale {
+  margin: 13px 0;
+  padding: 12px;
+  border-radius: 10px;
+  color: #8b551a;
+  background: #fff1da;
+}
+.lot-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+.lot-form label {
+  font-size: 14px;
+  font-weight: 500;
+}
+.lot-form input {
+  display: block;
+  border: 1px solid #d9e2eb;
+  border-radius: 9px;
+  padding: 12px;
+  margin-top: 10px;
+  width: 100%;
+  min-width: 0;
+}
+.lot-form label {
+  min-width: 0;
+}
+.lot-form .fields {
+  margin: 22px 0;
+}
+.picked,
+.lot-preview div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.picked {
+  margin-top: 12px;
+  color: var(--green);
+  font-size: 13px;
+}
+.candidates {
+  max-height: 157px;
+  overflow: auto;
+  margin-top: 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+}
+.candidates button {
+  justify-content: space-between;
+  display: flex;
+  width: 100%;
+  padding: 10px 13px;
+}
+.candidates button:hover {
+  background: var(--light);
+}
+.candidates p {
+  padding: 0 12px 12px;
+}
+.lot-preview {
+  padding: 12px 16px;
+  background: var(--soft);
+  border-radius: 12px;
+}
+.lot-preview div {
+  padding: 9px 0;
+  color: #52637a;
+}
+.payout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(320px, 1fr);
+  margin: 20px 0 0;
+}
+.payout-main,
+.payout-detail {
+  padding: 23px 26px;
+}
+.payout h3,
+.payout-legend,
+.payout-legend span,
+.payment-sub,
+.pay-source {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.payout h3 svg {
+  color: var(--green);
+}
+.payout-legend {
+  gap: 14px;
+  font-size: 12px;
+}
+.payout-legend span:before {
+  content: '';
+  display: block;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  background: #008876;
+}
+.payout-legend span + span:before {
+  background: #92d9cc;
+}
+.payout-total {
+  margin-top: 12px;
+}
+.payout-total b {
+  margin-left: 12px;
+  font-size: 15px;
+}
+.monthly {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 2px;
+  margin-top: 18px;
+}
+.monthly button {
+  font-size: 13px;
+  color: #66778d;
+  border-radius: 8px;
+  padding: 9px 0 6px;
+  gap: 9px;
+  flex-direction: column;
+  min-width: 0;
+}
+.monthly button[aria-pressed='true'],
+.monthly button:hover {
+  background: #ecf9f6;
+  color: var(--green);
+  font-weight: 600;
+}
+.m-bar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 132px;
+  width: 100%;
+  border-bottom: 1px solid #d4dfe6;
+  background: repeating-linear-gradient(to top, transparent 0 32px, #e2e9f090 32px 33px);
+}
+.m-bar > div {
+  width: min(55%, 34px);
+  background: #92d9cc;
+  border-radius: 5px 5px 0 0;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+}
+.m-bar i {
+  width: 100%;
+  background: var(--green);
+}
+.payout-detail {
+  border-left: 1px solid var(--line);
+}
+.payout-detail h3 + b {
+  font-size: 19px;
+}
+.payment-lines {
+  max-height: 208px;
+  overflow: auto;
+  margin-top: 12px;
+  scrollbar-width: thin;
+}
+.payment {
+  border-top: 1px solid var(--line);
+  padding: 13px 0 10px;
+}
+.payment button {
+  font-weight: 600;
+}
+.payment-sub,
+.pay-source,
+.payment details,
+.no-pay {
+  font-size: 12px;
+  color: #63748b;
+  margin-top: 8px;
+}
+.payment-sub {
+  flex-wrap: wrap;
+}
+.payment-sub span {
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: #eef3fa;
+  color: #53719f;
+}
+.payment-sub .confirmed {
+  color: var(--green);
+  background: var(--light);
+}
+.pay-source a {
+  color: var(--green);
+  display: flex;
+  align-items: center;
+}
+summary {
+  cursor: pointer;
+}
+.projection-note {
+  padding: 12px 4px 0;
+  line-height: 1.8;
+}
+.projection-note p {
+  max-width: 960px;
+  margin: 5px 0;
+}
+.no-pay {
+  padding-top: 42px;
+  text-align: center;
+}
+.holdings {
+  min-width: 944px;
+  text-align: right;
+}
+.holdings th,
+.holdings td {
+  text-align: right;
+  padding: 15px 13px;
+  white-space: nowrap;
+}
+.holdings th:first-child,
+.holdings td:first-child {
+  text-align: left;
+  padding-left: 24px;
+}
+.holdings th:last-child,
+.holdings td:last-child {
+  padding-right: 24px;
+}
+.holdings .lot-row td {
+  background: #f6f9fb;
+  padding-block: 12px;
+}
+.lot-row td > div {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  font-size: 13px;
+  color: #546478;
+}
+.lot-row button:last-child:hover {
+  color: #c13842;
+}
+@media (max-width: 1080px) {
+  .wealth {
+    gap: 10px;
+  }
+  .wealth .card,
+  .payout-main,
+  .payout-detail {
+    padding: 18px;
+  }
+  .monthly button {
+    font-size: 12px;
+  }
+}
+@media (max-width: 850px) {
+  .wealth {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .payout {
+    display: block;
+  }
+  .payout-detail {
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+  .no-pay {
+    padding: 10px;
+  }
+  .payment-lines {
+    max-height: 260px;
+  }
+  .wallet-title {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 560px) {
+  .wealth .card {
+    padding: 14px 12px;
+    gap: 6px;
+  }
+  .wealth span,
+  .wealth small,
+  .privacy,
+  .tablehead small,
+  .projection-note,
+  .payout-total,
+  .payout-legend {
+    font-size: 12px;
+  }
+  .wallet-title .actions {
+    gap: 6px;
+  }
+  .wallet-title .actions .btn {
+    font-size: 12px;
+    padding: 0 9px;
+  }
+  .wallet-title .actions svg {
+    width: 14px;
+  }
+  .payout {
+    margin-top: 12px;
+  }
+  .payout-total b {
+    margin: 6px 0 0;
+    display: block;
+  }
+  .payout-detail,
+  .payout-main {
+    padding: 15px;
+  }
+  .m-bar {
+    height: 100px;
+  }
+  .monthly {
+    margin-top: 7px;
+  }
+  .monthly button {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .payout h3 {
+    font-size: 15px;
+  }
+  .payout-legend {
+    gap: 6px;
+  }
+  .payout-legend span {
+    gap: 3px;
+  }
+  .payout h3 svg {
+    display: none;
+  }
+  .holdings th:first-child,
+  .holdings td:first-child:not([colspan]) {
+    position: sticky;
+    left: 0;
+    background: #fff;
+    padding-left: 13px;
+    box-shadow: 1px 0 0 var(--line);
+  }
+  .lot-row td > div {
+    flex-wrap: wrap;
+    width: 260px;
+    gap: 10px;
+  }
+  .lot-row td > div b {
+    width: 100%;
+  }
+  .wallet-empty {
+    padding: 44px 22px;
+  }
+}
+
+.stock-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.panel-content p.history-flag {
+  margin: 6px 0;
+  color: #956021;
+  font-size: 12px;
+}
+.pay-source {
+  flex-wrap: wrap;
+}
+@media (max-width: 530px) {
+  .detail > .flex:first-child {
+    flex-wrap: wrap;
+    gap: 15px;
+  }
+  .stock-actions {
+    gap: 6px;
+  }
+  .stock-actions .btn {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .stock-actions svg {
+    width: 13px;
+  }
+}

@@ -164,6 +164,7 @@ class PublishedDataTests(unittest.TestCase):
         for s in members.values():
             self.assertTrue(
                 s["representative"]
+                or s["tracked"]
                 or any(idx != "000300" for idx in s["indexes"])
                 or ("000300" in s["indexes"] and s["yieldRate"] >= data["threshold"])
             )
@@ -208,7 +209,8 @@ class PublishedDataTests(unittest.TestCase):
                 selected = [e for e in s["events"] if data["start"] < e["exDate"] <= data["asOf"]]
                 self.assertEqual(s["times"], sum(e["cash"] > 0 for e in selected))
                 for e in s["events"]:
-                    self.assertLess(e["recordDate"], e["exDate"])
+                    if e["recordDate"]:
+                        self.assertLess(e["recordDate"], e["exDate"])
                     self.assertGreaterEqual(e["cash"], 0)
                     self.assertGreaterEqual(e["bonus"], 0)
                     self.assertTrue(e["source"].startswith("https://"))

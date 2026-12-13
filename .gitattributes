@@ -5,3 +5,4 @@
 *.js text eol=lf
 *.py text eol=lf
 *.json text eol=lf
+*.gz binary

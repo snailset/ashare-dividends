@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import { ArrowDownRight, ArrowUpRight, CircleHelp } from 'lucide-react'
-import { asOf, dates, direction, pct, Stock, tiers } from './model'
+import { ArrowDownRight, ArrowUpRight, CircleHelp, Download } from 'lucide-react'
+import { asOf, dates, direction, amount, cashAt, exportHistory, pct, Stock, tiers } from './model'
 
 function median(values: number[]) {
   values.sort((a, b) => a - b)
@@ -29,20 +29,33 @@ export function Trend({
 }) {
   const [months, setMonths] = useState(detail ? 12 : 6)
   const [hover, setHover] = useState<number | null>(null)
+  const [pinDate, setPinDate] = useState('')
+  const [userDate, setUserDate] = useState('')
   const [price, setPrice] = useState(false)
   const series = useMemo(() => {
-    const after = rangeStart(months)
+    const after = months ? rangeStart(months) : ''
     return dates.flatMap((d, i) => {
       if (d < after) return []
       const vals = rows
         .map((s) => (price ? s.prices[i] : s.yieldHistory[i]))
         .filter((v): v is number => v !== null)
-      return vals.length ? [{ date: d, y: median(vals), n: vals.length }] : []
+      return vals.length ? [{ date: d, index: i, y: median(vals), n: vals.length }] : []
     })
   }, [rows, months, price])
-  const end = series.at(-1)
-  if (!end) return null
+  const end = series[series.length - 1]
   const vals = series.map((p) => p.y)
+  const pinned = useMemo(() => {
+    if (!pinDate) return null
+    const next = series.findIndex((p) => p.date > pinDate)
+    return next < 0 ? series.length - 1 : Math.max(0, next - 1)
+  }, [series, pinDate])
+  function seek(day: string) {
+    setUserDate(day)
+    if (day && (day < rows[0].firstDay || day > end.date)) return
+    if (day && day < series[0].date) setMonths(0)
+    setPinDate(day)
+    setHover(null)
+  }
   const unit = price ? '元' : '%'
   const change = end.y - series[0].y
   const low = Math.min(...vals),
@@ -53,10 +66,11 @@ export function Trend({
   const floor = Math.max(0, (high + low) / 2 - step * 2)
   const y = (v: number) => 150 - ((v - floor) / (step * 4)) * 150
   const x = (i: number) => (i / Math.max(1, series.length - 1)) * 640
-  const path = series
-    .map(({ y: v }, i) => (i ? 'L' : 'M') + x(i).toFixed(2) + ',' + y(v).toFixed(2))
-    .join(' ')
-  const h = hover === null ? series.length - 1 : Math.min(hover, series.length - 1)
+  const path = useMemo(
+    () => series.map(({ y: v }, i) => (i ? 'L' : 'M') + x(i).toFixed(2) + ',' + y(v).toFixed(2)).join(' '),
+    [series, floor, step],
+  )
+  const h = Math.min(hover ?? pinned ?? series.length - 1, series.length - 1)
   const point = series[h]
   const color = direction(change)
   const Arrow = change >= 0 ? ArrowUpRight : ArrowDownRight
@@ -81,17 +95,18 @@ export function Trend({
             </button>
           </h3>
         )}
-        <div className="segments">
-          {[1, 3, 6, 12].map((m) => (
+        <div className="segments ranges">
+          {[1, 3, 6, 12, 36, 60, 120, 0].map((m) => (
             <button
               key={m}
               className={m === months ? 'active' : ''}
               onClick={() => {
+                seek('')
                 setMonths(m)
                 setHover(null)
               }}
             >
-              {'近' + (m === 12 ? '1年' : m + '月')}
+              {!m ? '全部' : m >= 12 ? m / 12 + '年' : m + '月'}
             </button>
           ))}
         </div>
@@ -112,6 +127,22 @@ export function Trend({
       <div
         className="plot"
         onPointerLeave={() => setHover(null)}
+        onClick={() => {
+          if (detail && hover !== null) seek(series[hover].date)
+        }}
+        tabIndex={detail ? 0 : undefined}
+        aria-label={detail ? '左右方向键查看逐日数据' : '股息率中位数'}
+        onKeyDown={(e) => {
+          if (!detail || !['ArrowLeft', 'ArrowRight', 'Escape'].includes(e.key)) return
+          e.preventDefault()
+          setHover(null)
+          if (e.key === 'Escape') e.stopPropagation()
+          seek(
+            e.key === 'Escape'
+              ? ''
+              : series[Math.min(series.length - 1, Math.max(0, h + (e.key === 'ArrowLeft' ? -1 : 1)))].date,
+          )
+        }}
         onPointerMove={(e) => {
           const box = e.currentTarget.getBoundingClientRect()
           setHover(
@@ -147,10 +178,12 @@ export function Trend({
         </svg>
         {[0, 1, 2, 3, 4, 5].map((i) => (
           <span className={'x-label x' + i} key={i} style={{ left: i * 20 + '%' }}>
-            {series[Math.round((i / 5) * (series.length - 1))].date.slice(5).replace('-', '/')}
+            {series[Math.round((i / 5) * (series.length - 1))].date
+              .slice(...(months > 12 || !months ? [0, 7] : [5, 10]))
+              .replace('-', '/')}
           </span>
         ))}
-        {hover !== null && (
+        {(hover !== null || pinned !== null) && (
           <div className="guide" style={{ left: x(h) / 6.4 + '%' }}>
             <div className={'tip ' + (x(h) > 340 ? 'flip' : '')}>
               {point.date}
@@ -164,6 +197,50 @@ export function Trend({
         )}
         <div className="marker" style={{ left: x(h) / 6.4 + '%', top: y(point.y) / 1.5 + '%' }} />
       </div>
+      {detail && (
+        <div className="history-info">
+          <div className="day-value">
+            <strong>{point.date}</strong>
+            <span>
+              收盘 <b>{amount(rows[0].prices[point.index]!)} 元</b>
+            </span>
+            <span>
+              近 12 月派息 <b>{amount(cashAt(rows[0], point.date))} 元/股</b>
+            </span>
+            <span>
+              股息率 <b className="accent">{pct(rows[0].yieldHistory[point.index]!)}</b>
+            </span>
+          </div>
+          {rows[0].priceNotes?.[point.date] && (
+            <p className="history-flag">
+              此日行情复核提示 · {rows[0].priceNotes[point.date]}，保留新浪当日报价。
+            </p>
+          )}
+          {userDate && (userDate < rows[0].firstDay || userDate > end.date) && (
+            <p className="history-flag">
+              可选日期为 {rows[0].firstDay} 至 {end.date}
+            </p>
+          )}
+          <div className="history-actions">
+            <span>
+              自 {rows[0].firstDay} 起 · {rows[0].days.toLocaleString()} 个交易日
+            </span>
+            <input
+              type="date"
+              value={userDate}
+              min={rows[0].firstDay}
+              max={end.date}
+              aria-label="定位交易日"
+              title="休市日取前一个交易日，早于图表区间时切至全部历史"
+              onChange={(e) => seek(e.target.value)}
+            />
+            <button onClick={() => exportHistory(rows[0])}>
+              <Download size={14} />
+              导出全历史
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

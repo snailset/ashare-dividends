@@ -48,6 +48,16 @@ def probe_300(codes, previous_year, cash_total):
     }
 
 
+def tracked():
+    custom = json.loads(Path(__file__).with_name("tracked.json").read_text(encoding="utf-8-sig"))
+    if not isinstance(custom, dict) or not all(
+        re.fullmatch(r"[0369][0-9]{5}", k) and isinstance(v, str) and v.strip()
+        for k, v in custom.items()
+    ):
+        raise ValueError("tracked.json 需要六位代码到股票简称的对象")
+    return custom
+
+
 def select_universe(previous_year, cash_total):
     day, tables = official_lists()
     representatives = json.loads(
@@ -63,6 +73,8 @@ def select_universe(previous_year, cash_total):
         if index != "000300":
             selected.update(table)
     print(f"红利指数合并去重 {len(selected)} 只，正在筛查沪深 300 的其他成分股", flush=True)
+    for c, n in tracked().items():
+        selected.setdefault(c, tables["000300"].get(c, n))
     other = sorted(tables["000300"].keys() - selected.keys() - representatives.keys())
     candidates = probe_300(other, previous_year, cash_total)
     for c in sorted(candidates | representatives.keys()):
@@ -77,12 +89,15 @@ def select_universe(previous_year, cash_total):
 
 def annotate(data, sources, memberships, representatives):
     included = []
+    custom = tracked()
     for stock in data["stocks"]:
         indexes = memberships[stock["code"]]
         stock["indexes"] = indexes
         stock["representative"] = stock["code"] in representatives
+        stock["tracked"] = stock["code"] in custom
         if (
-            stock["representative"]
+            stock["tracked"]
+            or stock["representative"]
             or any(idx != "000300" for idx in indexes)
             or stock["yieldRate"] >= THRESHOLD
         ):

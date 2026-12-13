@@ -1,6 +1,7 @@
 export type EventRow = {
   exDate: string
-  recordDate: string
+  recordDate: string | null
+  payDate?: string | null
   cash: number
   bonus: number
   period: string
@@ -10,6 +11,12 @@ export type EventRow = {
 export type Stock = {
   indexes: string[]
   representative: boolean
+  tracked: boolean
+  firstDay: string
+  listingDate: string
+  days: number
+  priceNotes: Record<string, string>
+  cashSteps: [string, number][]
   name: string
   code: string
   price: number
@@ -55,6 +62,7 @@ export const { stocks, asOf, dates, start } = data
 export const pool = new Map(stocks.map((s) => [s.code, s]))
 export const sourceNames = new Map(data.sources.map((item) => [item.id, item.name]))
 export const groupOptions: [string, string][] = [
+  ...(stocks.some((s) => s.tracked) ? [['tracked', '长期跟踪'] as [string, string]] : []),
   ['featured', '行业代表股'],
   ['multiple', '多指数入选'],
   ['blue', '沪深300 ≥ ' + data.threshold + '%'],
@@ -62,6 +70,7 @@ export const groupOptions: [string, string][] = [
 ]
 export function matchesGroup(s: Stock, group?: string) {
   if (!group) return true
+  if (group === 'tracked') return s.tracked
   if (group === 'featured') return s.representative
   if (group === 'multiple') return s.indexes.filter((k) => k !== '000300').length >= 2
   if (group === 'blue') return s.indexes.includes('000300') && s.yieldRate >= data.threshold
@@ -221,6 +230,30 @@ export function download(rows: Stock[]) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }))
   a.download = '红利罗盘_' + asOf + '.csv'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000)
+}
+
+export function cashAt(s: Stock, day: string) {
+  let lo = 0,
+    hi = s.cashSteps.length
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2)
+    if (s.cashSteps[mid][0] <= day) lo = mid + 1
+    else hi = mid
+  }
+  return lo ? s.cashSteps[lo - 1][1] : 0
+}
+
+export function exportHistory(s: Stock) {
+  const rows = ['交易日,不复权收盘价(元),当日近12月每股税前派息(元),当日股息率(%),历史行情复核提示']
+  dates.forEach((d, i) => {
+    if (s.prices[i] !== null)
+      rows.push([d, s.prices[i], cashAt(s, d), s.yieldHistory[i], s.priceNotes?.[d] ?? ''].join(','))
+  })
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' }))
+  a.download = s.code + '_' + s.name + '_每日股息率_' + asOf + '.csv'
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 3000)
 }

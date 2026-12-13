@@ -326,11 +326,35 @@ export function Source({ event: e }: { event: EventRow }) {
   return <Link href={e.announcement || e.source}>{e.announcement ? '公告' : '明细'}</Link>
 }
 
-export function Details({ s, following, toggle }: { s: Stock; following: boolean; toggle: () => void }) {
+export function Details({
+  s,
+  following,
+  toggle,
+  hold,
+}: {
+  s: Stock
+  following: boolean
+  toggle: () => void
+  hold: () => void
+}) {
   const [only, setOnly] = useState(false)
   const [goal, setGoal] = useState('5')
   const events = only ? s.events.filter(ttmEvent) : s.events
-  const max = Math.max(...s.annual, 0.001)
+  const [full, setFull] = useState(false)
+  const first = Number(s.firstDay.slice(0, 4))
+  const year = Number(asOf.slice(0, 4))
+  const annual = Array.from({ length: year - first + 1 }, (_, i) => {
+    const y = year - i
+    const rows = s.events.filter((e) => e.exDate.startsWith(y + '-') && e.exDate <= asOf)
+    let cash = 0
+    for (const d of [...new Set(rows.map((e) => e.exDate))].sort()) {
+      const group = rows.filter((e) => e.exDate === d)
+      cash = (cash + group.reduce((a, e) => a + e.cash, 0)) / (1 + group.reduce((a, e) => a + e.bonus, 0))
+    }
+    return { y, cash }
+  })
+  const bars = full ? annual : annual.slice(0, 6).reverse()
+  const max = Math.max(...bars.map((v) => v.cash), 0.001)
   const symbol = (s.code[0] === '6' ? 'sh' : s.code[0] === '9' ? 'bj' : 'sz') + s.code
   return (
     <div className="panel-content detail">
@@ -344,12 +368,19 @@ export function Details({ s, following, toggle }: { s: Stock; following: boolean
             {s.industry} · {s.ownershipRaw}
           </div>
         </div>
-        <button className={'btn ' + (following ? 'following' : '')} onClick={toggle}>
-          <Star fill={following ? 'currentColor' : 'none'} />
-          {following ? '已自选' : '加入自选'}
-        </button>
+        <div className="stock-actions">
+          <button className={'btn ' + (following ? 'following' : '')} onClick={toggle}>
+            <Star fill={following ? 'currentColor' : 'none'} />
+            {following ? '已自选' : '加入自选'}
+          </button>
+          <button className="btn primary" onClick={hold}>
+            <Plus />
+            添加持仓
+          </button>
+        </div>
       </div>
       <div className="member-links">
+        {s.tracked && <span>长期跟踪</span>}
         {s.representative && <span>行业代表股</span>}
         {s.indexes.map((id) => (
           <span key={id}>{sourceNames.get(id)}</span>
@@ -400,18 +431,29 @@ export function Details({ s, following, toggle }: { s: Stock; following: boolean
         </div>
       </div>
       <p className="hint">按当前近 12 个月派息额不变试算。分红滚出窗口或新分红实施后，结果会变化。</p>
-      <h3>
-        历史每股派息 <small>元 · 按除息自然年</small>
-      </h3>
-      <div className="annual">
-        {s.annual.map((v, i) => (
-          <div key={i}>
-            <span>{amount(v)}</span>
-            <i style={{ height: (v / max) * 68 + 'px' }} />
-            <small>{Number(asOf.slice(0, 4)) - 5 + i}</small>
+      <div className="flex">
+        <h3>
+          历史每股派息 <small>元 · 按除息自然年</small>
+        </h3>
+        {annual.length > 6 && (
+          <button className="accent" onClick={() => setFull(!full)}>
+            {full ? '收起' : '全部 ' + annual.length + ' 年'}
+          </button>
+        )}
+      </div>
+      <div className={full ? 'annual all-years' : 'annual'}>
+        {bars.map(({ y, cash }) => (
+          <div key={y} title={y + '年 ' + amount(cash) + ' 元'}>
+            <span>{Number(cash.toFixed(4))}</span>
+            <i style={{ height: (cash / max) * 68 + 'px' }} />
+            <small>
+              {y}
+              {y === year ? '*' : ''}
+            </small>
           </div>
         ))}
       </div>
+      <p className="hint">* 今年截至 {asOf}。同年送转按该年末或快照日的股本折算。</p>
       <div className="flex">
         <h3>分红明细</h3>
         <label className="check">
@@ -511,6 +553,15 @@ export function Help() {
       </p>
       <p>
         趋势图按当前样本与筛选结果回算各交易日的滚动股息率中位数，缺少当日行情的股票不计入该日。图中变动为百分点。分布区间含下限、不含上限，使用未四舍五入的数据筛选。
+      </p>
+      <p>
+        每只股票从自身上市日开始，最早可查至 {data.since}。图中每一点只取当天往前 12
+        个月已除息的每股派息，除以该日不复权收盘价。上市未满一年按已有记录计算。停牌日不补价，日期定位会落在前一个有行情的交易日。
+      </p>
+      <p>
+        老代码衔接同一证券，经历重组的早期数据可能属于前身公司。历史行情以新浪日线为主，参考腾讯、搜狐纠错。2026-12-11
+        的存档中有 3,600
+        条早期报价未获两处一致支持，个股曲线和导出表中有相应提示。部分早期分红记录只有资料页，未取得原公告。
       </p>
       <p>股息率旁的时钟表示从快照日算起 30 个自然日内，有旧分红将不再计入。点击股票可查看日期和金额。</p>
       <h3>来源与校验</h3>
