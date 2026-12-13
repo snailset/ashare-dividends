@@ -1,6 +1,6 @@
 # 给 AI 的新增股票指南
 
-在 Linux 仓库 `/data00/source/ashare-dividends` 中完成接入和核验。站点目录为 `/data00/ashare-dividends/current`。持仓、策略与自选存在浏览器里，更新过程无需读取或改动。
+在 Linux 仓库 `/data00/source/ashare-dividends` 中操作。按 [Docker Compose 部署指南](deploy/README.md) 准备环境。更新、测试和发布通过容器执行，网页容器 `ashare-dividends` 只读访问宿主机上的 `/data00/ashare-dividends/current`。持仓、策略与自选存在浏览器里，更新过程无需读取或改动。
 
 ## 1. 确认要加入的证券
 
@@ -53,14 +53,14 @@ cd /data00/source/ashare-dividends
 git status --short
 ```
 
-确认新增股票的档案、分红与公告依据后再执行下列命令。`deploy` 会重新运行测试并构建网页，校验失败不会切换站点。
+确认新增股票的档案、分红与公告依据后再发布。`deploy` 会在容器内运行 Python 测试、构建前端、发布站点并启动网页容器。数据校验失败不会切换站点。以下在线浏览器测试使用默认端口，若已修改映射，请替换为实际端口。
 
 ```bash
 ./deploy.sh deploy && ./deploy.sh browser http://127.0.0.1:8888/
 cmp public/snapshot.js /data00/ashare-dividends/current/snapshot.js
 ```
 
-日常仅刷新已有数据时，直接运行 `./deploy.sh update` 即可同步仓库与在用站点。环境准备见 [Linux 部署指南](deploy/README.md)。
+日常仅刷新已有数据时，直接运行 `./deploy.sh update` 即可同步仓库与在用站点。首次必须先通过 `./deploy.sh deploy` 生成站点，单独运行 `docker compose up -d` 不会生成网页和快照。
 
 - 逐股档案在 `data/history/六位代码.json.gz`。解压后 `closes` 的日期升序与 `yieldHistory` 一一对应，`events` 保存分红明细，`cashSteps` 在滚动分子改变时记录日期和税前每股金额。核实 `data/coverage.csv` 的首日、末日、分红笔数和当前股息率。
 - 网页由 `public/snapshot.js` 提供 `window.DIVIDENDS`。每只股票的 `prices` 和 `yieldHistory` 对齐全局 `dates`，缺行情用 null。前端的股票池、标签、走势、日历、持仓搜索和估算共用这份数据。普通新增股票无需改 React 页面或手工编辑快照。

@@ -1,120 +1,90 @@
-# Linux 部署与维护
+# Docker Compose 部署与维护
 
-以下命令在 Ubuntu 24.04 的 Bash 中以 root 运行。站点监听 TCP 8888。浏览器只需访问 Nginx，查看已有快照不依赖 Node、Python 或外部行情服务。
+网页由 `ashare-dividends` 容器中的 Nginx 提供，默认端口为 8888。日常只有这一个容器常驻。前端构建、行情更新、数据核验和浏览器回归测试结束后，Compose 自动移除相应的任务容器。虚拟机无需安装 Nginx、Node.js、Python 或 Chrome 来运行本项目。
 
-| 项目 | 默认位置 |
-| --- | --- |
-| 源码与数据采集 | `/data00/source/ashare-dividends` |
-| 发布版本 | `/data00/ashare-dividends/releases/<UTC 时间戳>/` |
-| Nginx 站点根目录 | `/data00/ashare-dividends/current`，指向当前版本 |
-| Web 配置 | `/etc/nginx/conf.d/ashare-dividends.conf` |
-| 可选更新服务 | `ashare-dividends-update.service` 和同名 `.timer` |
+## 首次部署
 
-## 1. 准备依赖
-
-在检出的 Linux 分支中操作。需要 Python 3.11 及以上、venv、Node.js 和 npm。推荐 Node 24。若已安装兼容版本，可跳过 Node 下载步骤。
+在可使用 Docker 的 Linux 账户下运行。以下示例使用 Ubuntu 24.04、Bash 和 Compose v2，账户需有权写入仓库及发布目录。已有 Docker Engine、Buildx 和 Compose 时可跳过安装。
 
 ```bash
-cd /data00/source/ashare-dividends
 apt-get update
-apt-get install -y nginx python3-venv curl ca-certificates xz-utils util-linux
+apt-get install -y docker.io docker-compose-v2 docker-buildx util-linux
+systemctl enable --now docker
+docker compose version
 ```
 
-在 x86-64 上可把 Node 放到仓库内，避免修改系统版本。以下命令下载指定版本并核对官方 SHA-256 文件。`.tools/` 不进入 Git。
-
-```bash
-(
-  set -euo pipefail
-  version=v24.24.0
-  archive="node-$version-linux-x64.tar.xz"
-  url="https://nodejs.org/dist/$version"
-  target="$PWD/.tools/node"
-  mkdir -p "$target" /data00/tmp/codex
-  cd "$(mktemp -d /data00/tmp/codex/ashare-node.XXXXXXXX)"
-  curl -fsSLO "$url/$archive"
-  curl -fsSL "$url/SHASUMS256.txt" | grep -F "  $archive" | sha256sum -c -
-  tar --no-same-owner -xJf "$archive" --strip-components=1 -C "$target"
-)
-```
-
-## 2. 构建和启动
-
-确认 8888 端口空闲。若机器已经提供其他站点，保留原有配置，只添加本项目的配置文件。
+先发布一次站点。单独运行 `docker compose up -d` 只负责管理网页容器，不能代替首次构建。
 
 ```bash
 cd /data00/source/ashare-dividends
-./deploy.sh setup
 ./deploy.sh deploy
-install -m 0644 deploy/nginx.conf /etc/nginx/conf.d/ashare-dividends.conf
-nginx -t && systemctl enable --now nginx && systemctl reload nginx
-```
-
-`setup` 用 `.venv` 隔离 Python 依赖，用 `npm ci` 按锁文件安装前端依赖。部署会复算历史数据、执行测试、检查 TypeScript，再生成 `dist/`。更新前端时再次运行 `./deploy.sh deploy` 即可。依赖有变化时先运行 `setup`。
-
-每次发布只复制 HTML、脚本、样式、图标和快照，完成后原子切换 `current`。构建不完整或收盘日比线上旧时，保留当前版本。旧版本留在 `releases/`。日常数据更新只替换在用版本中的快照，不创建新版本。
-
-自定义目录时保持 `ASHARE_HOME` 环境变量、Nginx 的 `root` 和 systemd 的路径一致。例如 `ASHARE_HOME=/srv/dividends ./deploy.sh deploy` 对应 `root /srv/dividends/current;`。修改端口时同步修改外层转发。
-
-## 3. 验证访问
-
-```bash
-systemctl is-active nginx
+./deploy.sh status
 curl -fsSI http://127.0.0.1:8888/
-curl -fsS --compressed http://127.0.0.1:8888/snapshot.js | cmp - public/snapshot.js
-./deploy.sh browser http://127.0.0.1:8888/
 ```
 
-首页应返回 HTTP 200，`cmp` 成功时无输出。浏览器测试会在独立上下文中验证筛选、CSV、历史走势、持仓和备份恢复。默认使用 `/usr/bin/google-chrome`，可用 `CHROME_BIN` 指定其他 Chromium 可执行文件。没有系统浏览器时，可运行以下命令安装 Playwright Chromium 及其依赖。
+状态应为 `healthy`，首页应返回 HTTP 200。发布会构建镜像、运行离线测试、导出前端、校验快照日期和资源，再切换版本并启动网页。依赖或前端有变动时，重新执行 `./deploy.sh deploy`。
+
+## 启停和开机恢复
+
+以下命令可以在虚拟机任意目录执行。
 
 ```bash
-export PATH="$PWD/.tools/node/bin:$PATH"
-./node_modules/.bin/playwright install --with-deps chromium
+docker stop ashare-dividends
+docker start ashare-dividends
+docker restart ashare-dividends
+docker logs --tail 50 ashare-dividends
 ```
 
-虚拟机部署时，在宿主机将 TCP 8888 映射到虚拟机的 8888。在使用 `vm-port-forward.service` 的主机上，保留 `/etc/default/vm-port-forward` 里既有的 `TCP_MAPS`，追加一项 `8888:<虚拟机 IPv4>:8888`，重启该服务。用另一台可达宿主机的电脑访问 `http://<宿主机 IPv4>:8888/`。虚拟机自身请使用回环地址。
+重启策略为 `unless-stopped`。若网站原本在运行，Docker 随虚拟机开机启动后会恢复它。手动停止的容器会保持停止，直到再次启动。无需另建拉起网站的系统服务。使用独立数据盘时，确保 Docker 启动前已挂载 `/data00`。
 
-站点默认使用内网 HTTP，无登录页。只向可信网络开放。请固定使用相同的协议、主机和端口，浏览器按这些信息区分存储。换地址或浏览器前先备份持仓。
+在仓库内也可以使用 `./deploy.sh stop`、`start`、`restart`、`status` 和 `logs`。`./deploy.sh down` 会移除容器和项目网络，保留发布目录和历史档案。此时用 `./deploy.sh start` 重建容器。
 
-## 收盘后定时更新
+## 数据与版本
 
-手动执行 `./deploy.sh update` 即可更新。定时器可选，安装后需要显式启用。按北京时间周一至周五 18:30 运行，不受服务器使用 UTC 的影响，关机期间错过的任务不补跑。程序仍会核验休市日的实际收盘日期。
-
-```bash
-cd /data00/source/ashare-dividends
-install -m 0644 deploy/ashare-dividends-update.{service,timer} /etc/systemd/system/
-systemctl daemon-reload
-```
-
-systemd 不读取交互式 Bash 的代理变量。若更新依赖代理，可在已配置代理的 shell 中把小写变量单独写入服务环境文件。以下命令适用于首次创建。已有文件时请合并设置，文件里每行一个 `变量=值`，不写 `export`。
-
-```bash
-(umask 077; set -C; printenv | grep -E '^(http_proxy|https_proxy|no_proxy)=' > /etc/default/ashare-dividends)
-```
-
-按需要执行对应命令。
-
-```bash
-systemctl enable --now ashare-dividends-update.timer  # 启用
-systemctl list-timers --all ashare-dividends-update.timer  # 下次运行
-journalctl -u ashare-dividends-update.service -n 60 --no-pager  # 最近结果
-systemctl disable --now ashare-dividends-update.timer  # 停用
-```
-
-## 常见问题
-
-| 现象 | 排查方法 |
+| 位置 | 容器如何使用 |
 | --- | --- |
-| 虚拟机能打开、外部连不上 | 检查宿主机转发、来源范围、访问电脑到宿主机的网络，以及浏览器是否绕过内网代理 |
-| 页面能打开但快照加载失败 | 请求 `/snapshot.js`，检查 Nginx 错误日志、目录遍历权限及文件读权限 |
-| 更新失败 | 查看 `logs/update-YYYY-MM.log` 中的股票代码、日期和来源链接。公告格式变化时核实原件，保留上一份已验证数据 |
-| 需要恢复旧版页面 | 用 `readlink -f /data00/ashare-dividends/current` 查看在用版本。确认旧版快照日期并暂停更新后，使用下方命令切换 |
+| `/data00/ashare-dividends/current` | 指向当前版本。网页容器以只读方式挂载上层目录，能看到快照原子替换和版本切换 |
+| `/data00/ashare-dividends/releases/` | 各次发布的静态文件，目录名为 UTC 时间戳 |
+| 仓库中的 `public/`、`data/`、`audit/` | Python 容器写入快照、历史档案和核验证据。网页容器不挂载这些源码目录 |
+| 仓库中的 `dist/` | 前端容器导出的离线版，只在构建或部署时生成 |
+| 仓库中的 `logs/update-YYYY-MM.log` | 按北京时间记录更新和公告核验结果 |
 
-恢复时把 `版本目录名` 换成已核对的目录名。切换不改仓库数据，完成后重新检查页面收盘日。
+```bash
+./deploy.sh update                    # 联网更新仓库和在用站点
+./deploy.sh update --source-only      # 先更新仓库，确认后用 deploy 发布
+./deploy.sh test                      # 独立运行 Python 校验
+./deploy.sh browser http://127.0.0.1:8888/  # 在线回归
+./deploy.sh browser                   # 离线回归，使用 dist/index.html
+```
+
+日常更新无需重启网页，也不会启动已停止的网页容器。更新任务与部署共用文件锁。浏览器测试首次运行会构建含 Chromium 和中文字体的独立镜像。客户端持仓、自选和策略保存在浏览器里，换协议、地址或端口前请先备份。
+
+本项目不安装自动更新任务。需要定时更新时，可在已有调度器中按北京时间周一至周五 18:30 运行 `/data00/source/ashare-dividends/deploy.sh update`，并确保任务用户有 Docker 权限和所需的代理环境。
+
+## 端口与网络
+
+- 默认 `ASHARE_PORT=8888`、`ASHARE_HOME=/data00/ashare-dividends`。需要更改时在调用脚本前导出变量，并在后续操作中保持一致。更换目录后重新部署。
+- 使用虚拟机时，将宿主机 TCP 端口转发到虚拟机的 `ASHARE_PORT`。现有 `vm-port-forward.service` 支持在 `TCP_MAPS` 中追加 `8888:<虚拟机 IPv4>:8888`。客户端访问 `http://<宿主机 IPv4>:8888/`。虚拟机内使用回环地址验证。
+- 站点采用 HTTP，无登录页，建议仅向可信网络开放。不要把 Docker 守护进程端口映射给客户端。
+- 拉取基础镜像使用 Docker 守护进程的网络配置。构建和更新任务读取调用环境的 `http_proxy`、`https_proxy`、`no_proxy`，无需把代理地址写进 Git。定时任务应单独配置这些变量。
+
+## 故障排查与回退
+
+```bash
+./deploy.sh status
+./deploy.sh logs
+docker inspect -f '{{.HostConfig.RestartPolicy.Name}} {{.State.Health.Status}}' ashare-dividends
+curl -fsS --compressed http://127.0.0.1:8888/snapshot.js | cmp - public/snapshot.js
+```
+
+默认更新后 `cmp` 应无输出。若只更新了仓库或回退了版本，两份快照可能不同。虚拟机内能访问但外部连不上时检查宿主机端口映射、内网路由和客户端代理。
+
+需要回退网页时，先确认没有其他部署或更新正在运行。将下方的 `版本目录名` 替换成已核对的版本。切换仅影响在线页面和所用快照，不会修改仓库数据。
 
 ```bash
 (
   set -eu
-  cd /data00/ashare-dividends
+  cd "${ASHARE_HOME:-/data00/ashare-dividends}"
   version='版本目录名'
   test -s "releases/$version/index.html"
   test -s "releases/$version/snapshot.js"

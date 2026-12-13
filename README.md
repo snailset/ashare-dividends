@@ -1,16 +1,29 @@
 # 红利罗盘
 
-A 股股息看板。用浏览器查看逐股历史、筛选股票、管理持仓和导出数据。Linux 上的 Python 脚本计算并核验股息率，Nginx 提供静态网页和快照。持仓、自选和策略不会上传到服务器，也不会在设备间同步。
+A 股股息看板。用浏览器查看逐股历史、筛选股票、管理持仓和导出数据。持仓、自选和策略保存在当前浏览器，不会上传到服务器，也不会在设备间同步。
 
-- **访问网页**　从同一内网打开 `http://<服务器地址>:8888/`。如使用虚拟机端口映射，填宿主机地址和映射后的端口。在虚拟机内用 `http://127.0.0.1:8888/`。
-- **首次部署**　按 [Linux 部署指南](deploy/README.md) 安装依赖、发布快照并启动 Nginx。已有快照可直接部署，首次使用无需联网拉取行情。
-- **日常更新**　在仓库运行 `./deploy.sh update`。成功后刷新网页，检查收盘日。自动更新可按需开启。
-- **离线打开**　运行 `./deploy.sh build` 后把整个 `dist/` 复制到电脑，打开其中的 `index.html`。查看原始公告需要联网。
+## Linux 快速部署
+
+在已安装 Docker 和 Docker Compose 的 Linux 主机上，进入仓库运行以下命令。Python 测试、前端构建和网页服务都在容器内运行。首次构建需要下载镜像和依赖，仓库自带已核验的快照，无需先拉取行情。
+
+```bash
+cd /data00/source/ashare-dividends
+./deploy.sh deploy
+./deploy.sh status
+```
+
+打开 `http://<服务器地址>:8888/`。使用虚拟机端口映射时，填宿主机地址和映射后的端口。也可以在部署机器上访问 `http://127.0.0.1:8888/`。
+
+- **启停网页**　Compose 的 `web` 服务使用容器 `ashare-dividends`，重启策略为 `unless-stopped`。可用 `docker stop ashare-dividends` 停止，`docker start ashare-dividends` 恢复。首次必须先用 `./deploy.sh deploy` 生成站点，之后可用 `docker compose up -d` 启动。
+- **更新快照**　在仓库运行 `./deploy.sh update`，成功后刷新网页并检查收盘日。无需重新构建前端。
+- **离线浏览**　运行 `./deploy.sh build` 后把整个 `dist/` 复制到电脑，打开其中的 `index.html`。查看原始公告需要联网。
+
+端口、发布目录与容器管理详见 [Docker Compose 部署指南](deploy/README.md)。
 
 | 默认位置 | 用途 |
 | --- | --- |
 | `/data00/source/ashare-dividends` | Linux 工作仓库，以下相对路径均从这里开始 |
-| `/data00/ashare-dividends/current` | Nginx 当前使用的网页和数据快照 |
+| `/data00/ashare-dividends/current` | `web` 容器只读访问的网页和数据快照 |
 | `public/snapshot.js` | 仓库内通过核验的快照，部署和更新的来源 |
 | `data/history/六位代码.json.gz` | 逐股档案，含有效交易日的收盘价、股息率、滚动现金和历次分配 |
 | `data/coverage.csv` | 上市日、起止日、行情笔数与分红覆盖范围 |
@@ -65,7 +78,7 @@ A 股股息看板。用浏览器查看逐股历史、筛选股票、管理持仓
 
 股票除息时间前后移动，可能让同一滚动窗口覆盖两期年度分红或一笔都没有。历史分红、高股息率和低估值都不保证未来收益。请以最新公司公告为准。
 
-## 更新与定时运行
+## 更新数据
 
 在仓库目录运行。建议在北京时间收盘且各数据源完成更新后执行。周一至周五 09:15 起至 15:15 前拒绝使用盘中报价。休市日可能仍返回上一交易日，以页面标注的收盘日为准。
 
@@ -80,22 +93,24 @@ A 股股息看板。用浏览器查看逐股历史、筛选股票、管理持仓
 
 更新会核对样本数量、交易日、收盘价、分红双源数据和本期公告。缺失、冲突、网络异常或无法识别的新 PDF 版式会中止发布。先看月度日志，再按股票代码、日期和链接检查原始公告。确认数据源恢复后重试。构建与更新共用文件锁，请等前一任务完成。
 
-定时任务默认关闭。可[启用 systemd 定时器](deploy/README.md#收盘后定时更新)，每周一至周五北京时间 18:30 更新。定时和手动更新都不会自动提交 Git。
+更新不会自动提交 Git。需要先检查数据时，运行 `./deploy.sh update --source-only`，核对变更后再用 `./deploy.sh deploy` 发布。
 
-## 开发与复现
+## 构建与测试
 
-前端使用 React、TypeScript、Vite 和 Lucide。生产构建输出普通脚本和 CSS，不依赖 CDN。Python 采集端使用 `xlrd` 和 `pypdf` 直接核验成分表和公告。开发前需准备 Python 3.11+、Node.js 22.12+ 或 24、npm 和 Bash。完整安装步骤见 [部署指南](deploy/README.md)。
+前端使用 React、TypeScript、Vite 和 Lucide。生产构建输出普通脚本和 CSS，不依赖 CDN。Python 采集端使用 `xlrd` 和 `pypdf` 核验成分表和公告。以下任务通过 Docker Compose 运行。
 
 ```bash
-./deploy.sh setup       # 根据 requirements.txt 和 package-lock.json 安装依赖
-./deploy.sh test        # 离线复算历史、对账、发布与回滚测试
-./deploy.sh build       # TypeScript 检查和生产构建
-./deploy.sh browser     # 用独立浏览器测试 dist/index.html，模拟断网
-./deploy.sh browser http://127.0.0.1:8888/  # 测试在线版本
+./deploy.sh setup       # 可选，提前构建镜像
+./deploy.sh test        # 离线复算历史，测试对账、发布与回滚
+./deploy.sh build       # 检查 TypeScript 类型，生成 dist/
+./deploy.sh browser     # 用隔离浏览器测试 dist/index.html
+./deploy.sh browser http://127.0.0.1:8888/  # 测试已启动的站点
 ```
 
-使用系统 Node 时可直接运行 `npm run dev`。使用仓库内 Node 时，先运行 `export PATH="$PWD/.tools/node/bin:$PATH"`。Vite 开发服务仅监听本机，线上由 Nginx 提供静态资源。
+用 `./deploy.sh status` 查看状态，`./deploy.sh logs` 查看网页服务日志。`./deploy.sh start`、`./deploy.sh stop` 和 `./deploy.sh restart` 分别启动、停止和重启网页服务。`./deploy.sh down` 移除 Compose 容器，已发布的文件仍保留在宿主机。
 
 源码采集脚本位于 `scripts/`，界面位于 `src/`。对账过程、例外处理和复算示例见 [数据核验记录](DATA.md)。公开接口和文件格式可能变化，请结合原始资料核实。
 
-Windows 仍可用 PowerShell 运行 `./Build.ps1`、`./Update.ps1` 和 `./Schedule.ps1`。Linux 部署无需 PowerShell。
+## Windows 入口
+
+Windows 可独立使用 PowerShell 运行 `./Build.ps1`、`./Update.ps1` 和 `./Schedule.ps1`。Linux 部署无需 PowerShell。

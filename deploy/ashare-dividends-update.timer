@@ -1,9 +1,0 @@
-[Unit]
-Description=Run A-share dividend update on weekdays at 18:30 Beijing time
-
-[Timer]
-OnCalendar=Mon..Fri *-*-* 18:30:00 Asia/Shanghai
-Persistent=false
-
-[Install]
-WantedBy=timers.target

@@ -1,0 +1,87 @@
+name: ashare-dividends
+
+# 代理仅从构建机环境传入，Web 容器无需访问外网。
+x-proxy: &proxy
+  - http_proxy
+  - https_proxy
+  - no_proxy
+
+services:
+  web:
+    image: ashare-web:local
+    build:
+      context: .
+      target: web
+    container_name: ashare-dividends
+    restart: unless-stopped
+    ports:
+      - "0.0.0.0:${ASHARE_PORT:-8888}:8888"
+    # 挂载整个发布目录，切换 current 或原子替换快照后立即可见。
+    volumes:
+      - ${ASHARE_HOME:-/data00/ashare-dividends}:/srv/site:ro
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /run
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "test -s /srv/site/current/snapshot.js && wget -q -O /dev/null http://127.0.0.1:8888/"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+      start_interval: 1s
+    logging:
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  frontend:
+    profiles: [tools]
+    build:
+      context: .
+      target: frontend
+      args: *proxy
+    network_mode: none
+    volumes:
+      - ./dist:/output
+
+  tools:
+    profiles: [tools]
+    build:
+      context: .
+      target: tools
+      args: *proxy
+    tmpfs:
+      - /data00/tmp/codex
+    environment:
+      - http_proxy
+      - https_proxy
+      - no_proxy
+      - TMPDIR=/data00/tmp/codex
+    volumes:
+      - ./scripts:/app/scripts:ro
+      - ./tests:/app/tests:ro
+      - ./dist:/app/dist:ro
+      - ./data:/app/data
+      - ./audit:/app/audit
+      - ./public:/app/public
+      - ${ASHARE_HOME:-/data00/ashare-dividends}:/srv/site
+
+  browser:
+    profiles: [browser]
+    image: ashare-browser:local
+    build:
+      context: .
+      dockerfile: deploy/browser.Dockerfile
+      args: *proxy
+    network_mode: host
+    shm_size: 1gb
+    tmpfs:
+      - /data00/tmp/codex:mode=1777
+    volumes:
+      - ./dist:/app/dist:ro
+    environment:
+      - ASHARE_TEST_URL
+      - TMPDIR=/data00/tmp/codex
