@@ -67,6 +67,12 @@
 4. `dividend_sources.json` 索引股票代码、公告日期与巨潮 PDF 编号，未收录的新日期通过[巨潮资讯](https://www.cninfo.com.cn/)查询。`audit_pdf.py` 对 TTM 内现金分红匹配 PDF 文本，保存页码、短摘录、公告金额与文件哈希。每笔金额和同一公告的总额都须匹配。可用 `./deploy.sh recheck-pdf` 强制重新下载。本地核验记录复用时不会自动察觉同一 URL 的 PDF 被替换。
 5. `update.py` 聚合分红并计算历史滚动股息率。收盘日、代码、金额或校验不一致时拒绝发布。按文件原子替换，写入异常时逆序恢复已改动的本期审计记录、逐股档案、覆盖表和快照。`tests/test_update.py` 另以持有一股开始、正向累积现金和股数的方法复核每只股票的计算结果。
 
+新入池股票首次补档时，`legacy_dividends.py` 和 `legacy_check.py` 按除权日核对 2020 年及以前的分配。未核实的缺失日期或金额差异会阻止发布。常见例外按原始公告逐笔处理。
+
+- [融捷股份业绩补偿](https://static.cninfo.com.cn/finalpage/2019-10-22/1206998216.PDF)由重组承诺方支付。[万鸿集团](https://static.cninfo.com.cn/finalpage/2011-09-01/59907184.PDF)和[中炬高新](https://static.cninfo.com.cn/finalpage/2006-05-12/17065829.PDF)的股改对价只发给流通股股东。这些记录不计入普通分红或送转。
+- [江铃汽车中期特别派息](https://static.cninfo.com.cn/finalpage/2018-03-20/1204488117.PDF)按 2018-03-27 除息、每股税前 2.317 元补录，来源已有相同记录时只计一次。
+- [紫江企业](https://static.cninfo.com.cn/finalpage/2009-12-24/57431668.PDF#page=19)和[中炬高新](https://static.cninfo.com.cn/finalpage/2015-03-05/1200670975.PDF#page=6)在配股后实施送转，按公告中的股本变动核实每股比例。
+
 同日特别分红与普通分红合并的情形按公告合计纠正，如[宁德时代 2024 年实施公告](https://static.cninfo.com.cn/finalpage/2024-04-23/1219767154.PDF)。[宝丰能源差异化分红](https://static.cninfo.com.cn/finalpage/2026-04-22/1225136155.PDF)按普通中小股东适用金额统计。
 
 本期全部 PDF 匹配采用程序提取和规则核验。较早的历史记录主要依靠两处结构化来源核验。未来除息、股本异动和数据源更正可能改变结果。按股息率选择股票时也应关注盈利、现金流与派息可持续性。

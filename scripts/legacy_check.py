@@ -32,8 +32,18 @@ _REFORM = {
     ("600132", "2006-09-22"): "18374107",
     ("600211", "2007-09-06"): "31412890",
     ("600219", "2006-03-28"): "16621792",
+    ("600681", "2011-09-01"): "59907184",
     ("600755", "2006-07-05"): "17654266",
     ("600757", "2007-04-23"): "22972077",
+    ("600872", "2006-05-12"): "17065829",
+}
+
+# 融捷股份重组业绩补偿由承诺方支付，新浪将进展或完成公告列在分红表，无除息日。
+# 键为代码、列表公告日、登记日、列表每 10 股金额。值为巨潮实施公告路径。
+_COMPENSATION = {
+    ("002192", "2017-08-31", "2017-04-28", "0.4754"): "2017-08-15/1203796728.PDF",
+    ("002192", "2018-10-18", "2018-04-24", "2.07373"): "2018-07-19/1205194969.PDF",
+    ("002192", "2019-10-29", "2019-04-23", "2.87213"): "2019-10-22/1206998216.PDF",
 }
 
 # 新浪的六位有效数字会截短金额，按逐笔实施公告值核对。
@@ -81,7 +91,7 @@ def _sina(code, listed):
         for cells in _rows(
             symbol, f"{_ROOT}/go.php/vISSUE_ShareBonus/stockid/{symbol}.phtml", "sharebonus_1"
         ):
-            notice, gift, transfer, dividend, status, ex, *_ = cells
+            notice, gift, transfer, dividend, status, ex, record, *_ = cells
             if status != "实施" or (code, notice) in _REFORM:
                 continue
             # 康恩贝仅面向发行前股东，公告明确流通股不除息。
@@ -89,6 +99,8 @@ def _sina(code, listed):
             if (code, notice) == ("600572", "2004-06-30"):
                 continue
             if ex == "--":
+                if gift == transfer == "0" and (code, notice, record, dividend) in _COMPENSATION:
+                    continue
                 raise ValueError(f"{code} {notice} 新浪实施方案缺少除权日")
             if code == "000001":
                 if ex == "1991-08-17":
@@ -111,6 +123,10 @@ def _sina(code, listed):
             # https://static.cninfo.com.cn/finalpage/2021-06-11/1210223480.PDF 第 9 页
             if (code, ex) == ("601607", "2001-05-15") and bonus == Decimal("0.16985"):
                 bonus = Decimal("0.169852")
+            # 中炬高新配股后总股本由 315,235,680 增至 450,055,950 股。
+            # https://static.cninfo.com.cn/finalpage/2015-03-05/1200670975.PDF 第 6 页
+            if (code, ex) == ("600872", "1999-06-03") and bonus == Decimal("0.427709"):
+                bonus = Decimal(134820270) / 315235680
             _add(out, ex, cash, bonus)
     if code == "600015" and out.get("2003-11-04") == (Decimal("0.223"), 0):
         _add(out, "2003-11-04", "0.13", 0)

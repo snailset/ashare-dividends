@@ -15,6 +15,7 @@ from dividends import _rows
 _CNINFO = "https://static.cninfo.com.cn/finalpage/"
 # 常规表缺少的特别分配。日期依次为公告、登记、除息和发放，金额已转换为元/股。
 _EXTRA = (
+    ("000550", "2017年中期特别", "2018-03-20", "2018-03-26", "2018-03-27", "2018-03-27", 2.317, 0),
     ("600036", "2006年特别", "2006-09-15", "2006-09-20", "2006-09-21", "2006-09-27", 0.18, 0),
     (
         "000776",
@@ -104,6 +105,14 @@ _RETAIL = {
     ("600989", "2020-06-04"): (0.32091, 0.32091),
 }
 
+# 以配股后的实际股本折算送转。值为东财每股原值、核实值、巨潮股本变动说明。
+_BONUS_CORRECTIONS = {
+    # 紫江企业每 10 股转增 5.50687 股，见募集说明书摘要第 19 页。
+    ("600210", "2001-09-25"): (0.55069, 0.550687, "2009-12-24/57431668.PDF"),
+    # 中炬高新按新增股数 134,820,270 除以配股后的 315,235,680 股，见第 6 页。
+    ("600872", "1999-06-03"): (0.42771, 0.42768087, "2015-03-05/1200670975.PDF"),
+}
+
 
 def _iso(value):
     return date.fromisoformat(value[:10]).isoformat() if value else ""
@@ -137,6 +146,11 @@ def _event(raw):
         plan = re.search(r"派([\d.]+)元", raw["IMPL_PLAN_PROFILE"] or "")
         if (Decimal(plan[1]) if plan else 0) != cash:
             raise ValueError(f"{c} {ex} 历史派现字段与方案不符，请核验公告")
+    if correction := _BONUS_CORRECTIONS.get((c, ex)):
+        reported, actual, path = correction
+        if bonus not in (reported, actual):
+            raise ValueError(f"{c} {ex} 历史送转数据变动，请核对原公告")
+        bonus, source = actual, _CNINFO + path
     if (c, ex) == ("000001", "1992-03-23"):
         record, notice = "1992-03-20", "1992-03-14"
         source = "https://basic.10jqka.com.cn/144/000001/bonus.html"
